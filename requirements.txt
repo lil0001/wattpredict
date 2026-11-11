@@ -1,0 +1,12 @@
+fastapi
+uvicorn[standard]
+sqlalchemy>=2.0
+psycopg2-binary
+alembic
+pydantic-settings
+redis
+pandas
+scikit-learn
+matplotlib
+pytest
+httpx
