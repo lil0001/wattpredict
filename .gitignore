@@ -1,0 +1,22 @@
+
+# Secrets
+.env
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+.pytest_cache/
+
+# Notebooks
+.ipynb_checkpoints/
+
+# Données volumineuses (dataset ~130 Mo)
+data/*.txt
+data/*.csv
+data/*.zip
+
+# Éditeur / système
+.vscode/
+.idea/
+.DS_Store
