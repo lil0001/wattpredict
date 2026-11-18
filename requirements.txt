@@ -10,3 +10,7 @@ scikit-learn
 matplotlib
 pytest
 httpx
+pyjwt
+pwdlib[argon2]
+email-validator
+python-multipart
