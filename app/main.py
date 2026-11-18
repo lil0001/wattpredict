@@ -2,7 +2,7 @@ import redis
 from fastapi import Depends, FastAPI
 from sqlalchemy import text
 from sqlalchemy.orm import Session
-from app.routers import auth, organizations
+from app.routers import auth, invitations, organizations
 
 from app.core.config import settings
 from app.db import get_db
@@ -10,6 +10,7 @@ from app.db import get_db
 app = FastAPI(title="WattPredict")
 app.include_router(auth.router)
 app.include_router(organizations.router)
+app.include_router(invitations.router)
 
 
 @app.get("/health")
