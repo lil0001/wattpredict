@@ -1,3 +1,4 @@
 from app.models.user import User  # noqa: F401
 from app.models.organization import Organization, Membership  # noqa: F401
 from app.models.invitation import Invitation  # noqa: F401
+from app.models.api_key import ApiKey  # noqa: F401

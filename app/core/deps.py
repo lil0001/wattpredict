@@ -1,16 +1,20 @@
+from datetime import datetime, timezone
+
 import jwt
 from fastapi import Depends, HTTPException
-from fastapi.security import OAuth2PasswordBearer
-from sqlalchemy.orm import Session
+from fastapi.security import APIKeyHeader, OAuth2PasswordBearer
 from sqlalchemy import select
+from sqlalchemy.orm import Session
 
-from app.models.organization import Membership
-
+from app.core.api_keys import hash_key
 from app.core.security import decode_token
 from app.db import get_db
+from app.models.api_key import ApiKey
+from app.models.organization import Membership
 from app.models.user import User
 
 oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/auth/login")
+api_key_header = APIKeyHeader(name="X-API-Key", auto_error=False)
 
 
 def get_current_user(
@@ -31,6 +35,8 @@ def get_current_user(
     if user is None:
         raise erreur
     return user
+
+
 def get_membership(
     org_id: int,
     user: User = Depends(get_current_user),
@@ -54,3 +60,24 @@ def require_roles(*roles: str):
         return membership
 
     return checker
+
+
+def get_api_key(
+    key: str | None = Depends(api_key_header),
+    db: Session = Depends(get_db),
+) -> ApiKey:
+    if not key:
+        raise HTTPException(status_code=401, detail="Clé d'API manquante")
+
+    api_key = db.scalar(
+        select(ApiKey).where(
+            ApiKey.key_hash == hash_key(key),
+            ApiKey.revoked_at.is_(None),
+        )
+    )
+    if api_key is None:
+        raise HTTPException(status_code=401, detail="Clé d'API invalide ou révoquée")
+
+    api_key.last_used_at = datetime.now(timezone.utc)
+    db.commit()
+    return api_key
