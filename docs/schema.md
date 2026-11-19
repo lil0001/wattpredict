@@ -4,6 +4,7 @@
 
 ```mermaid
 erDiagram
+    USERS ||--o{ API_KEYS : "crée"
     USERS ||--o{ MEMBERSHIPS : "a"
     ORGANIZATIONS ||--o{ MEMBERSHIPS : "contient"
     ORGANIZATIONS ||--o{ INVITATIONS : "envoie"
@@ -44,13 +45,17 @@ erDiagram
         string role
         string status
         datetime expires_at
+        datetime created_at
     }
     API_KEYS {
         int id PK
         int organization_id FK
-        string key_hash UK
+        string name
         string key_prefix
+        string key_hash UK
+        int created_by FK
         datetime created_at
+        datetime last_used_at
         datetime revoked_at
     }
     BUILDINGS {
@@ -58,6 +63,7 @@ erDiagram
         int organization_id FK
         string name
         string address
+        datetime created_at
     }
     TARIFFS {
         int id PK
@@ -74,6 +80,7 @@ erDiagram
         int building_id FK
         int tariff_id FK
         string name
+        datetime created_at
     }
     READINGS {
         int id PK
@@ -152,3 +159,26 @@ erDiagram
 ## Dataset
 
 UCI Individual Household Electric Power Consumption (DOI 10.24432/C58K54, CC BY 4.0). Pour simuler plusieurs compteurs, la série est découpée et décalée dans le temps (méthode à documenter en semaine 3).
+## État d'implémentation (fin de la semaine 2)
+
+| Tables | Statut |
+|---|---|
+| users, organizations, memberships | Implémentées (semaine 1 et 2) |
+| invitations, api_keys | Implémentées (semaine 2) |
+| buildings, tariffs, meters | Implémentées (semaine 2) |
+| readings, hourly_agg, daily_agg | Prévues en semaine 3 |
+| forecasts, anomalies | Prévues en semaine 4 |
+
+Toutes les tables existantes sont créées par des migrations Alembic (dossier `migrations/versions`).
+
+## Règles implémentées (semaine 2)
+
+| Sujet | Règle |
+|---|---|
+| Rôles | Valeurs stockées : `owner`, `admin`, `member`. Le créateur d'une organisation est `owner`. |
+| Droits | Les membres consultent ; seuls `owner` et `admin` créent, modifient ou suppriment. Seul `owner` change un rôle ou invite un `admin`. |
+| Isolation | Un utilisateur qui n'est pas membre d'une organisation reçoit `404` (l'existence de l'organisation n'est pas révélée). Les objets (bâtiments, tarifs, compteurs, clés) sont recherchés avec leur `organization_id`. |
+| Invitations | Valables 7 jours, jeton à usage unique, acceptées uniquement par l'utilisateur dont l'e-mail correspond. L'envoi d'e-mail est simulé (message dans les logs de l'API). |
+| Clés d'API | Format `wp_...`, en-tête `X-API-Key`. Seul le hash SHA-256 est stocké ; la clé n'est affichée qu'à la création ; une clé révoquée est refusée. |
+| Suppressions | Un bâtiment qui contient des compteurs et un tarif utilisé par des compteurs ne peuvent pas être supprimés (`409`). |
+| Tarif | `peak_start` doit être avant `peak_end` ; les prix sont positifs ou nuls. |
