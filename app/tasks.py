@@ -1,4 +1,5 @@
 import logging
+from app.services.aggregation import run_aggregation
 from datetime import datetime, timezone
 
 from sqlalchemy import text
@@ -25,3 +26,11 @@ def db_check() -> dict:
 def nightly_heartbeat() -> str:
     logger.info("Tâche nocturne exécutée (heartbeat)")
     return "ok"
+
+@celery_app.task(name="app.tasks.aggregate_meter")
+def aggregate_meter(meter_id: int | None = None) -> dict:
+    """Agrège un compteur (ou tous si meter_id est None)."""
+    with SessionLocal() as db:
+        result = run_aggregation(db, meter_id)
+    logger.info("Agrégation terminée : %s", result)
+    return result
