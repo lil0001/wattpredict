@@ -83,27 +83,29 @@ erDiagram
         datetime created_at
     }
     READINGS {
-        int id PK
+        bigint id PK
         int organization_id FK
         int meter_id FK
         datetime ts
         float value_kw
     }
     HOURLY_AGG {
-        int id PK
+        int meter_id PK
+        datetime ts PK
         int organization_id FK
-        int meter_id FK
-        datetime ts
-        float mean_kw
+        float avg_kw
+        float kwh
+        int n_points
         float coverage
         bool is_gap
     }
     DAILY_AGG {
-        int id PK
+        int meter_id PK
+        datetime ts PK
         int organization_id FK
-        int meter_id FK
-        date day
-        float mean_kw
+        float avg_kw
+        float kwh
+        int n_points
         float coverage
         bool is_gap
     }
@@ -140,7 +142,8 @@ erDiagram
 | Rôles | table `memberships(user_id, organization_id, role)` ; contrainte unique (user, organisation) ; rôles : propriétaire, administrateur, membre |
 | Clés d'API | seul le hash est stocké (`key_hash`) ; la clé est affichée une seule fois à la création ; `key_prefix` aide à l'identifier |
 | Doublons de mesures | contrainte unique (`meter_id`, `ts`) sur `readings` |
-| Trous de mesure | `coverage` = part des minutes présentes ; `is_gap` = vrai si trop de mesures manquent ; pas d'imputation des trous de plus de 6 h |
+| Agrégats | clé primaire composée (`meter_id`, `ts`) : pas de doublon possible, recalcul idempotent. `ts` est le début de l'heure ou du jour (UTC) |
+| Trous de mesure | `coverage` = part des minutes présentes ; `is_gap` = vrai si `coverage < 0.8` ; aucune valeur inventée ; pas d'imputation des trous de plus de 6 h |
 | Tarif | heures pleines et creuses (`price_peak`, `price_offpeak`, `peak_start`, `peak_end`) ; un tarif est lié à un ou plusieurs compteurs |
 | Plans | colonne `plan` (`free` ou `pro`) sur `organizations` ; les limites sont dans le code (dictionnaire de configuration) |
 | Prévisions | `horizon` = `24h` ou `7d` ; bornes `lower_kw` et `upper_kw` = intervalle de prévision |
@@ -148,25 +151,27 @@ erDiagram
 
 ## Index
 
-- `readings (meter_id, ts)` unique
-- `hourly_agg (meter_id, ts)` unique
-- `daily_agg (meter_id, day)` unique
-- `forecasts (meter_id, horizon, target_ts)`
-- `anomalies (meter_id, ts)`
+- `readings (meter_id, ts)` unique (`uq_readings_meter_ts`)
+- `readings (organization_id, meter_id, ts)` (`ix_readings_org_meter_ts`)
+- `hourly_agg (meter_id, ts)` clé primaire ; index sur `organization_id`
+- `daily_agg (meter_id, ts)` clé primaire ; index sur `organization_id`
+- `forecasts (meter_id, horizon, target_ts)` (prévu en semaine 4)
+- `anomalies (meter_id, ts)` (prévu en semaine 4)
 - `memberships (user_id, organization_id)` unique
 - `api_keys (key_hash)` unique
 
 ## Dataset
 
-UCI Individual Household Electric Power Consumption (DOI 10.24432/C58K54, CC BY 4.0). Pour simuler plusieurs compteurs, la série est découpée et décalée dans le temps (méthode à documenter en semaine 3).
-## État d'implémentation (fin de la semaine 2)
+UCI Individual Household Electric Power Consumption (DOI 10.24432/C58K54, CC BY 4.0). Pour simuler plusieurs compteurs, la série est découpée et décalée dans le temps. La méthode est décrite dans `docs/simulation.md`.
+
+## État d'implémentation (fin de la semaine 3)
 
 | Tables | Statut |
 |---|---|
 | users, organizations, memberships | Implémentées (semaine 1 et 2) |
 | invitations, api_keys | Implémentées (semaine 2) |
 | buildings, tariffs, meters | Implémentées (semaine 2) |
-| readings, hourly_agg, daily_agg | Prévues en semaine 3 |
+| readings, hourly_agg, daily_agg | Implémentées (semaine 3) |
 | forecasts, anomalies | Prévues en semaine 4 |
 
 Toutes les tables existantes sont créées par des migrations Alembic (dossier `migrations/versions`).
@@ -182,3 +187,14 @@ Toutes les tables existantes sont créées par des migrations Alembic (dossier `
 | Clés d'API | Format `wp_...`, en-tête `X-API-Key`. Seul le hash SHA-256 est stocké ; la clé n'est affichée qu'à la création ; une clé révoquée est refusée. |
 | Suppressions | Un bâtiment qui contient des compteurs et un tarif utilisé par des compteurs ne peuvent pas être supprimés (`409`). |
 | Tarif | `peak_start` doit être avant `peak_end` ; les prix sont positifs ou nuls. |
+
+## Règles implémentées (semaine 3)
+
+| Sujet | Règle |
+|---|---|
+| Mesures | Table `readings` : une ligne par mesure, clé unique `(meter_id, ts)` (pas de doublons). `organization_id` est dénormalisé pour filtrer vite. |
+| Import CSV | `POST /organizations/{org_id}/meters/{meter_id}/import` (owner/admin). Colonnes `ts,value_kw`. Rapport : lignes invalides, doublons ignorés, nombre de trous, plus long trou. Limite 100 Mo. Un compteur d'une autre organisation donne `404`, un membre donne `403`. |
+| Réception par lot | `POST /readings/batch`, authentifié par `X-API-Key`. Maximum 1000 mesures par lot, `value_kw >= 0`. Un compteur d'une autre organisation donne `404`. |
+| Agrégation | Tâche `aggregate_meter` (planifiée à 02:30). Calcule `hourly_agg` puis `daily_agg`, idempotente (`ON CONFLICT DO UPDATE`). `kwh` = somme des kW / 60 (une mesure par minute). |
+| Trous | `coverage` = part des minutes présentes ; `is_gap` vrai si `coverage < 0.8`. Aucune valeur inventée. Un trou de plus de 6 h n'est jamais imputable (`app/services/gaps.py`). |
+| Simulation | Voir `docs/simulation.md`. |
