@@ -1,10 +1,12 @@
 import logging
-from app.services.aggregation import run_aggregation
 from datetime import datetime, timezone
 
-from sqlalchemy import text
+from sqlalchemy import select, text
 
 from app.db import SessionLocal
+from app.models.reading import HourlyAgg
+from app.services.aggregation import run_aggregation
+from app.services.forecasting import run_forecast
 from app.worker import celery_app
 
 logger = logging.getLogger(__name__)
@@ -27,6 +29,7 @@ def nightly_heartbeat() -> str:
     logger.info("Tâche nocturne exécutée (heartbeat)")
     return "ok"
 
+
 @celery_app.task(name="app.tasks.aggregate_meter")
 def aggregate_meter(meter_id: int | None = None) -> dict:
     """Agrège un compteur (ou tous si meter_id est None)."""
@@ -34,3 +37,17 @@ def aggregate_meter(meter_id: int | None = None) -> dict:
         result = run_aggregation(db, meter_id)
     logger.info("Agrégation terminée : %s", result)
     return result
+
+
+@celery_app.task(name="app.tasks.forecast_all")
+def forecast_all() -> dict:
+    """Recalcule prévisions et anomalies de tous les compteurs qui ont des agrégats."""
+    results = {}
+    with SessionLocal() as db:
+        for meter_id in db.scalars(select(HourlyAgg.meter_id).distinct()).all():
+            try:
+                results[meter_id] = run_forecast(db, meter_id)
+            except ValueError as exc:
+                results[meter_id] = {"skipped": str(exc)}
+    logger.info("Prévisions nocturnes : %s", results)
+    return results
