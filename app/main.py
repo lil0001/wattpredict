@@ -9,6 +9,7 @@ from app.routers import (
     invitations,
     meters,
     organizations,
+    readings,
     tariffs,
 )
 from app.core.config import settings
@@ -22,6 +23,7 @@ app.include_router(api_keys.router)
 app.include_router(buildings.router)
 app.include_router(tariffs.router)
 app.include_router(meters.router)
+app.include_router(readings.router)
 
 
 @app.get("/health")
