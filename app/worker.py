@@ -22,4 +22,8 @@ celery_app.conf.beat_schedule = {
         "task": "app.tasks.nightly_heartbeat",
         "schedule": crontab(hour=2, minute=0),
     },
+    "nightly-aggregation": {
+        "task": "app.tasks.aggregate_meter",
+        "schedule": crontab(hour=2, minute=30),
+    },
 }
