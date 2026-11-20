@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -9,7 +9,7 @@ from app.db import get_db
 from app.models.metering import Building, Meter, Tariff
 from app.models.organization import Membership
 from app.schemas.metering import MeterCreate, MeterOut
-
+from app.services.csv_import import import_csv
 router = APIRouter(prefix="/organizations/{org_id}/meters", tags=["meters"])
 
 
@@ -90,3 +90,27 @@ def delete_meter(
     meter = get_in_org(db, Meter, org_id, meter_id, "Compteur")
     db.delete(meter)
     db.commit()
+    MAX_CSV_BYTES = 100 * 1024 * 1024  # 100 Mo
+
+MAX_CSV_BYTES = 100 * 1024 * 1024  # 100 Mo
+@router.post("/{meter_id}/import")
+def import_meter_csv(
+    org_id: int,
+    meter_id: int,
+    file: UploadFile = File(...),
+    membership: Membership = Depends(require_roles(OWNER, ADMIN)),
+    db: Session = Depends(get_db),
+):
+    # 404 si le compteur n'appartient pas à l'organisation
+    meter = get_in_org(db, Meter, org_id, meter_id, "Compteur")
+
+    content = file.file.read(MAX_CSV_BYTES + 1)
+    if len(content) > MAX_CSV_BYTES:
+        raise HTTPException(status_code=413, detail="Fichier trop volumineux (max 100 Mo)")
+    if not content:
+        raise HTTPException(status_code=400, detail="Fichier vide")
+
+    try:
+        return import_csv(db, org_id, meter.id, content)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
