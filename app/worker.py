@@ -26,4 +26,8 @@ celery_app.conf.beat_schedule = {
         "task": "app.tasks.aggregate_meter",
         "schedule": crontab(hour=2, minute=30),
     },
+    "nightly-forecast": {
+        "task": "app.tasks.forecast_all",
+        "schedule": crontab(hour=3, minute=0),
+    },
 }

@@ -6,6 +6,7 @@ from app.routers import (
     api_keys,
     auth,
     buildings,
+    forecasts,
     invitations,
     meters,
     organizations,
@@ -24,6 +25,7 @@ app.include_router(buildings.router)
 app.include_router(tariffs.router)
 app.include_router(meters.router)
 app.include_router(readings.router)
+app.include_router(forecasts.router)
 
 
 @app.get("/health")
