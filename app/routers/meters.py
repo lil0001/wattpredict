@@ -92,7 +92,7 @@ def delete_meter(
     db.commit()
     MAX_CSV_BYTES = 100 * 1024 * 1024  # 100 Mo
 
-
+MAX_CSV_BYTES = 100 * 1024 * 1024  # 100 Mo
 @router.post("/{meter_id}/import")
 def import_meter_csv(
     org_id: int,
