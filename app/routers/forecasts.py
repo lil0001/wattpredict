@@ -4,6 +4,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, ConfigDict
 from sqlalchemy import select
 from sqlalchemy.orm import Session
+from app.core.plans import check_alerts, check_horizon
 
 from app.core.deps import get_membership, require_roles
 from app.core.lookup import get_in_org
@@ -60,9 +61,10 @@ def get_forecast(
     db: Session = Depends(get_db),
 ):
     get_in_org(db, Meter, org_id, meter_id, "Compteur")
+    check_horizon(db, org_id, horizon)
     if horizon != "24h":
         raise HTTPException(status_code=400,
-                            detail="Seul l'horizon 24h est disponible pour l'instant")
+                            detail="L'horizon 7d sera disponible prochainement")
     return db.scalars(
         select(Forecast)
         .where(Forecast.organization_id == org_id,
@@ -81,6 +83,7 @@ def get_alerts(
     db: Session = Depends(get_db),
 ):
     get_in_org(db, Meter, org_id, meter_id, "Compteur")
+    check_alerts(db, org_id)
     return db.scalars(
         select(Anomaly)
         .where(Anomaly.organization_id == org_id, Anomaly.meter_id == meter_id)

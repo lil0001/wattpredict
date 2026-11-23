@@ -1,6 +1,12 @@
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import select
 from sqlalchemy.orm import Session
+from typing import Literal
+
+from pydantic import BaseModel
+from sqlalchemy import func
+
+from app.core.plans import PLANS, count_meters
 
 from app.core.deps import get_current_user, get_membership, require_roles
 from app.core.roles import ADMIN, OWNER
@@ -122,3 +128,26 @@ def remove_member(
         )
     db.delete(target)
     db.commit()
+
+class PlanUpdate(BaseModel):
+    plan: Literal["free", "pro"]
+
+
+@router.put("/{org_id}/plan", response_model=OrganizationOut)
+def change_plan(
+    org_id: int,
+    data: PlanUpdate,
+    membership: Membership = Depends(require_roles(OWNER)),
+    db: Session = Depends(get_db),
+):
+    max_meters = PLANS[data.plan]["max_meters"]
+    if count_meters(db, org_id) > max_meters:
+        raise HTTPException(
+            status_code=409,
+            detail=(f"Impossible de passer au plan {PLANS[data.plan]['label']} : "
+                    f"supprimez d'abord des compteurs (maximum {max_meters})."),
+        )
+    membership.organization.plan = data.plan
+    db.commit()
+    db.refresh(membership)
+    return to_out(membership)
