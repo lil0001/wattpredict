@@ -1,6 +1,7 @@
 from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
 from sqlalchemy import select
 from sqlalchemy.orm import Session
+from app.core.plans import check_meter_quota
 
 from app.core.deps import get_membership, require_roles
 from app.core.lookup import get_in_org
@@ -27,6 +28,7 @@ def create_meter(
     db: Session = Depends(get_db),
 ):
     check_links(db, org_id, data)
+    check_meter_quota(db, org_id)
     meter = Meter(
         organization_id=org_id,
         name=data.name.strip(),

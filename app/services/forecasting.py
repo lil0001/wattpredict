@@ -8,6 +8,7 @@ from app.ml.baseline import load_hourly
 from app.ml.model import MIN_HOURS, ForecastModel, detect_anomalies
 from app.models.forecast import Anomaly, Forecast
 from app.models.metering import Meter
+from app.ml.daily import MIN_DAYS, DailyForecastModel, load_daily
 
 HORIZON = "24h"
 HOLDOUT = 168  # les 7 derniers jours servent à détecter les anomalies
@@ -59,3 +60,28 @@ def run_forecast(db: Session, meter_id: int) -> dict:
     db.commit()
     return {"forecast_rows": len(fc), "anomalies": len(anomalies),
             "sigma": round(sigma, 4), "forecast_from": futur[0].isoformat()}
+
+def run_forecast_7d(db: Session, meter_id: int) -> dict:
+    meter = db.get(Meter, meter_id)
+    if meter is None:
+        raise ValueError("Compteur introuvable")
+    s = load_daily(db, meter_id)
+    if s.dropna().shape[0] < MIN_DAYS:
+        raise ValueError(f"Pas assez de données (minimum {MIN_DAYS} jours valides)")
+
+    model = DailyForecastModel().fit(s)
+    futur = pd.date_range(s.index.max() + pd.Timedelta(days=1), periods=7,
+                          freq="D", tz="UTC")
+    fc = model.predict(s, futur)
+
+    db.execute(delete(Forecast).where(Forecast.meter_id == meter_id,
+                                      Forecast.horizon == "7d"))
+    db.add_all([
+        Forecast(organization_id=meter.organization_id, meter_id=meter_id,
+                 horizon="7d", target_ts=ts.to_pydatetime(),
+                 value_kw=float(r.value), lower_kw=float(r.lower),
+                 upper_kw=float(r.upper))
+        for ts, r in fc.iterrows()
+    ])
+    db.commit()
+    return {"forecast_rows": len(fc), "forecast_from": futur[0].isoformat()}

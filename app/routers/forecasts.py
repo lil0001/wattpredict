@@ -7,12 +7,13 @@ from sqlalchemy.orm import Session
 
 from app.core.deps import get_membership, require_roles
 from app.core.lookup import get_in_org
+from app.core.plans import check_alerts, check_horizon
 from app.core.roles import ADMIN, OWNER
 from app.db import get_db
 from app.models.forecast import Anomaly, Forecast
 from app.models.metering import Meter
 from app.models.organization import Membership
-from app.services.forecasting import run_forecast
+from app.services.forecasting import run_forecast, run_forecast_7d
 
 router = APIRouter(prefix="/organizations/{org_id}/meters/{meter_id}",
                    tags=["forecasts"])
@@ -41,11 +42,15 @@ class AnomalyOut(BaseModel):
 def compute_forecast(
     org_id: int,
     meter_id: int,
+    horizon: str = "24h",
     membership: Membership = Depends(require_roles(OWNER, ADMIN)),
     db: Session = Depends(get_db),
 ):
     get_in_org(db, Meter, org_id, meter_id, "Compteur")
+    check_horizon(db, org_id, horizon)
     try:
+        if horizon == "7d":
+            return run_forecast_7d(db, meter_id)
         return run_forecast(db, meter_id)
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc))
@@ -60,9 +65,7 @@ def get_forecast(
     db: Session = Depends(get_db),
 ):
     get_in_org(db, Meter, org_id, meter_id, "Compteur")
-    if horizon != "24h":
-        raise HTTPException(status_code=400,
-                            detail="Seul l'horizon 24h est disponible pour l'instant")
+    check_horizon(db, org_id, horizon)
     return db.scalars(
         select(Forecast)
         .where(Forecast.organization_id == org_id,
@@ -81,6 +84,7 @@ def get_alerts(
     db: Session = Depends(get_db),
 ):
     get_in_org(db, Meter, org_id, meter_id, "Compteur")
+    check_alerts(db, org_id)
     return db.scalars(
         select(Anomaly)
         .where(Anomaly.organization_id == org_id, Anomaly.meter_id == meter_id)

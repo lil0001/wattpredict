@@ -77,7 +77,8 @@ def test_prevision_et_alertes():
     assert len(r.json()) == 24
     for p in r.json():
         assert p["lower_kw"] <= p["value_kw"] <= p["upper_kw"]
-
+    client.put(f"/organizations/{org_id}/plan", json={"plan": "pro"},
+               headers=owner["headers"])
     r = client.get(f"{base}/alerts", headers=owner["headers"])
     assert r.status_code == 200
     assert len(r.json()) >= 1
@@ -122,10 +123,15 @@ def test_droits_et_isolation():
     assert client.get(f"{base}/alerts", headers=autre["headers"]).status_code == 404
 
 
-def test_horizon_non_disponible():
+def test_horizon_7d_selon_le_plan():
     owner = creer_utilisateur()
     org_id = creer_organisation(owner)
     meter_id = creer_compteur(owner, org_id)
-    r = client.get(f"/organizations/{org_id}/meters/{meter_id}/forecast?horizon=7d",
-                   headers=owner["headers"])
-    assert r.status_code == 400
+    base = f"/organizations/{org_id}/meters/{meter_id}"
+    # plan Gratuit : refusé par le plan
+    assert client.get(f"{base}/forecast?horizon=7d", headers=owner["headers"]).status_code == 403
+    assert client.post(f"{base}/forecast/run?horizon=7d", headers=owner["headers"]).status_code == 403
+    # plan Pro : autorisé, mais pas assez de données pour calculer
+    client.put(f"/organizations/{org_id}/plan", json={"plan": "pro"}, headers=owner["headers"])
+    assert client.post(f"{base}/forecast/run?horizon=7d", headers=owner["headers"]).status_code == 400
+    assert client.get(f"{base}/forecast?horizon=7d", headers=owner["headers"]).json() == []

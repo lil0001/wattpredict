@@ -146,8 +146,8 @@ erDiagram
 | Trous de mesure | `coverage` = part des minutes présentes ; `is_gap` = vrai si `coverage < 0.8` ; aucune valeur inventée ; pas d'imputation des trous de plus de 6 h |
 | Tarif | heures pleines et creuses (`price_peak`, `price_offpeak`, `peak_start`, `peak_end`) ; un tarif est lié à un ou plusieurs compteurs |
 | Plans | colonne `plan` (`free` ou `pro`) sur `organizations` ; les limites sont dans le code (dictionnaire de configuration) |
-| Prévisions | `horizon` = `24h` ou `7d` ; bornes `lower_kw` et `upper_kw` = intervalle de prévision |
-| Anomalies | `residual_kw` = réel − prévu ; `explanation` = texte (heure, ampleur, sens de l'écart) |
+| Prévisions | `horizon` = `24h` ou `7d` ; bornes `lower_kw` et `upper_kw` = intervalle de prévision ; unique (`meter_id`, `horizon`, `target_ts`) |
+| Anomalies | `residual_kw` = réel − prévu ; `explanation` = texte (heure, ampleur, sens de l'écart) ; unique (`meter_id`, `ts`) |
 
 ## Index
 
@@ -155,8 +155,8 @@ erDiagram
 - `readings (organization_id, meter_id, ts)` (`ix_readings_org_meter_ts`)
 - `hourly_agg (meter_id, ts)` clé primaire ; index sur `organization_id`
 - `daily_agg (meter_id, ts)` clé primaire ; index sur `organization_id`
-- `forecasts (meter_id, horizon, target_ts)` (prévu en semaine 4)
-- `anomalies (meter_id, ts)` (prévu en semaine 4)
+- `forecasts (meter_id, horizon, target_ts)` unique (`uq_forecasts_meter_horizon_ts`) ; index sur `organization_id`
+- `anomalies (meter_id, ts)` unique (`uq_anomalies_meter_ts`) ; index sur `organization_id`
 - `memberships (user_id, organization_id)` unique
 - `api_keys (key_hash)` unique
 
@@ -164,7 +164,7 @@ erDiagram
 
 UCI Individual Household Electric Power Consumption (DOI 10.24432/C58K54, CC BY 4.0). Pour simuler plusieurs compteurs, la série est découpée et décalée dans le temps. La méthode est décrite dans `docs/simulation.md`.
 
-## État d'implémentation (fin de la semaine 3)
+## État d'implémentation (fin de la semaine 4)
 
 | Tables | Statut |
 |---|---|
@@ -172,7 +172,7 @@ UCI Individual Household Electric Power Consumption (DOI 10.24432/C58K54, CC BY 
 | invitations, api_keys | Implémentées (semaine 2) |
 | buildings, tariffs, meters | Implémentées (semaine 2) |
 | readings, hourly_agg, daily_agg | Implémentées (semaine 3) |
-| forecasts, anomalies | Prévues en semaine 4 |
+| forecasts, anomalies | Implémentées (semaine 4) |
 
 Toutes les tables existantes sont créées par des migrations Alembic (dossier `migrations/versions`).
 
@@ -198,3 +198,16 @@ Toutes les tables existantes sont créées par des migrations Alembic (dossier `
 | Agrégation | Tâche `aggregate_meter` (planifiée à 02:30). Calcule `hourly_agg` puis `daily_agg`, idempotente (`ON CONFLICT DO UPDATE`). `kwh` = somme des kW / 60 (une mesure par minute). |
 | Trous | `coverage` = part des minutes présentes ; `is_gap` vrai si `coverage < 0.8`. Aucune valeur inventée. Un trou de plus de 6 h n'est jamais imputable (`app/services/gaps.py`). |
 | Simulation | Voir `docs/simulation.md`. |
+
+## Règles implémentées (semaine 4)
+
+| Sujet | Règle |
+|---|---|
+| Baseline | Moyenne par (jour de la semaine, heure) sur la période d'entraînement. Sert de référence de comparaison. |
+| Modèle | `HistGradientBoostingRegressor` (scikit-learn). Variables : heure, jour de la semaine, mois, retards 24 h et 168 h, moyenne glissante 24 h. Les heures en trou restent `NaN` (rien n'est inventé). |
+| Évaluation | Découpe temporelle 80 % / 20 % (jamais aléatoire). Métriques MAE et RMSE, comparées à la baseline (`scripts/eval_model.py`). |
+| Intervalle | Régression par quantiles 10 % et 90 % : `lower_kw` et `upper_kw` (intervalle visé à 80 %). |
+| Anomalies | Résidu = réel − prévu sur les 7 derniers jours ; alerte si \|résidu\| > 3 écarts-types, avec explication (heure, ampleur, sens de l'écart). |
+| Tâche nocturne | `forecast_all` à 03:00, après l'agrégation de 02:30. Les prévisions précédentes sont remplacées à chaque calcul. |
+| Endpoints | `POST /organizations/{org_id}/meters/{meter_id}/forecast/run` (owner/admin), `GET .../forecast` (horizon `24h` seulement pour l'instant), `GET .../alerts`. Membres : lecture seule. Autre organisation : `404`. |
+| Limite connue | L'horizon `7d` n'est pas encore disponible (prévu en semaine 5 avec les plans). |
