@@ -2,10 +2,12 @@ import redis
 from fastapi import Depends, FastAPI
 from sqlalchemy import text
 from sqlalchemy.orm import Session
+
 from app.routers import (
     api_keys,
     auth,
     buildings,
+    cost,
     forecasts,
     invitations,
     meters,
@@ -26,6 +28,7 @@ app.include_router(tariffs.router)
 app.include_router(meters.router)
 app.include_router(readings.router)
 app.include_router(forecasts.router)
+app.include_router(cost.router)
 
 
 @app.get("/health")
