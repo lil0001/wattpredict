@@ -1,0 +1,237 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>WattPredict</title>
+<style>
+:root{--bg:#f6f7f9;--card:#fff;--tx:#1b1f24;--mut:#667085;--pri:#0b6e4f;--bd:#dde1e6;--err:#b3261e;--ok:#0b6e4f}
+@media (prefers-color-scheme: dark){:root{--bg:#14171a;--card:#1d2125;--tx:#e8eaed;--mut:#9aa0a6;--pri:#3ecf8e;--bd:#2f353b;--err:#f2b8b5;--ok:#3ecf8e}}
+*{box-sizing:border-box}
+body{margin:0;font-family:system-ui,Segoe UI,Arial,sans-serif;background:var(--bg);color:var(--tx)}
+header{display:flex;gap:12px;align-items:center;justify-content:space-between;padding:12px 20px;background:var(--card);border-bottom:1px solid var(--bd);flex-wrap:wrap}
+h1{font-size:1.2rem;margin:0;color:var(--pri)}
+main{max-width:900px;margin:20px auto;padding:0 16px;display:grid;gap:16px}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:10px;padding:16px}
+h2{margin:0 0 10px;font-size:1.05rem}
+input,select,button{font:inherit;padding:8px 10px;border-radius:8px;border:1px solid var(--bd);background:var(--card);color:var(--tx)}
+button{background:var(--pri);color:#fff;border:0;cursor:pointer}
+button.sec{background:transparent;color:var(--tx);border:1px solid var(--bd)}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:8px 0}
+.mut{color:var(--mut);font-size:.9rem}
+.badge{padding:2px 8px;border-radius:99px;border:1px solid var(--bd);font-size:.8rem}
+#msg{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);padding:10px 16px;border-radius:8px;background:var(--card);border:1px solid var(--bd);display:none;max-width:90%}
+#msg.err{color:var(--err)}#msg.ok{color:var(--ok)}
+.meter{display:flex;justify-content:space-between;align-items:center;padding:8px 0;border-top:1px solid var(--bd)}
+table{width:100%;border-collapse:collapse;font-size:.9rem}td,th{padding:6px;border-top:1px solid var(--bd);text-align:left}
+svg{width:100%;height:auto}
+.hide{display:none!important}
+#auth{max-width:380px;margin:60px auto}
+</style>
+</head>
+<body>
+<div id="auth" class="card hide">
+  <h1>WattPredict</h1>
+  <p class="mut">Prévision de consommation électrique pour vos bâtiments.</p>
+  <div class="row"><input id="email" type="email" placeholder="E-mail" style="flex:1"></div>
+  <div class="row"><input id="pwd" type="password" placeholder="Mot de passe" style="flex:1"></div>
+  <div class="row"><button id="bLogin">Se connecter</button><button id="bReg" class="sec">Créer un compte</button></div>
+</div>
+
+<div id="app" class="hide">
+<header>
+  <h1>WattPredict</h1>
+  <div class="row" style="margin:0">
+    <select id="orgSel"></select>
+    <span id="plan" class="badge"></span>
+    <button id="bPlan" class="sec"></button>
+    <button id="bNewOrg" class="sec">+ Organisation</button>
+    <button id="bOut" class="sec">Déconnexion</button>
+  </div>
+</header>
+<main>
+  <section class="card">
+    <h2>Compteurs</h2>
+    <div id="meters"></div>
+    <div class="row">
+      <input id="mName" placeholder="Nom du nouveau compteur">
+      <button id="bAddMeter">Ajouter</button>
+    </div>
+  </section>
+  <section id="detail" class="card hide">
+    <h2 id="dTitle"></h2>
+    <div class="row">
+      <button id="bTariff" class="sec">Associer un tarif standard (1,5 / 0,9 ; 06h-22h)</button>
+      <input id="csv" type="file" accept=".csv">
+      <button id="bImport" class="sec">Importer le CSV</button>
+    </div>
+    <div class="row">
+      <button id="b24">Calculer la prévision 24 h</button>
+      <button id="b7">Calculer la prévision 7 jours</button>
+      <select id="hz"><option value="24h">Afficher 24 h</option><option value="7d">Afficher 7 jours</option></select>
+    </div>
+    <div id="chart"></div>
+    <p id="cost" class="mut"></p>
+    <h2>Alertes d'anomalie</h2>
+    <div id="alerts" class="mut"></div>
+  </section>
+</main>
+</div>
+<div id="msg"></div>
+
+<script>
+const $ = s => document.querySelector(s);
+const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+let token = sessionStorage.getItem('tk'), orgs = [], org = null, meter = null;
+
+function say(text, ok) {
+  const m = $('#msg'); m.textContent = text; m.className = ok ? 'ok' : 'err'; m.style.display = 'block';
+  clearTimeout(say.t); say.t = setTimeout(() => m.style.display = 'none', 5000);
+}
+async function api(path, opt = {}) {
+  opt.headers = Object.assign({}, opt.headers, token ? { Authorization: 'Bearer ' + token } : {});
+  const r = await fetch(path, opt);
+  const ct = r.headers.get('content-type') || '';
+  const data = r.status === 204 ? null : (ct.includes('json') ? await r.json() : await r.text());
+  if (r.status === 401 && token) { logout(); throw new Error('Session expirée, reconnectez-vous.'); }
+  if (!r.ok) {
+    const d = data && data.detail;
+    throw new Error(typeof d === 'string' ? d : d ? 'Données invalides' : 'Erreur ' + r.status);
+  }
+  return data;
+}
+const post = (p, body) => api(p, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+const guard = fn => async (...a) => { try { await fn(...a); } catch (e) { say(e.message); } };
+
+function show() {
+  $('#auth').classList.toggle('hide', !!token);
+  $('#app').classList.toggle('hide', !token);
+}
+function logout() { token = null; sessionStorage.removeItem('tk'); show(); }
+
+async function login() {
+  const body = new URLSearchParams({ username: $('#email').value.trim(), password: $('#pwd').value });
+  const r = await fetch('/auth/login', { method: 'POST', body });
+  if (!r.ok) throw new Error('E-mail ou mot de passe incorrect');
+  token = (await r.json()).access_token; sessionStorage.setItem('tk', token);
+  show(); await loadOrgs();
+}
+$('#bLogin').onclick = guard(login);
+$('#bReg').onclick = guard(async () => {
+  await post('/auth/register', { email: $('#email').value.trim(), password: $('#pwd').value });
+  say('Compte créé', true); await login();
+});
+$('#bOut').onclick = logout;
+
+async function loadOrgs(keep) {
+  orgs = await api('/organizations');
+  $('#orgSel').innerHTML = orgs.map(o => `<option value="${o.id}">${esc(o.name)}</option>`).join('');
+  if (!orgs.length) { org = null; $('#meters').innerHTML = '<p class="mut">Créez votre première organisation.</p>'; return; }
+  if (keep) $('#orgSel').value = keep;
+  await pickOrg();
+}
+async function pickOrg() {
+  org = orgs.find(o => o.id == $('#orgSel').value) || orgs[0]; meter = null;
+  $('#detail').classList.add('hide');
+  $('#plan').textContent = 'Plan ' + (org.plan === 'pro' ? 'Pro' : 'Gratuit');
+  $('#bPlan').textContent = org.plan === 'pro' ? 'Repasser en Gratuit' : 'Passer au Pro';
+  $('#bPlan').classList.toggle('hide', org.role !== 'owner');
+  await loadMeters();
+}
+$('#orgSel').onchange = guard(pickOrg);
+$('#bNewOrg').onclick = guard(async () => {
+  const name = prompt("Nom de l'organisation ?"); if (!name) return;
+  const o = await post('/organizations', { name }); await loadOrgs(o.id);
+});
+$('#bPlan').onclick = guard(async () => {
+  const plan = org.plan === 'pro' ? 'free' : 'pro';
+  await api(`/organizations/${org.id}/plan`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ plan }) });
+  say('Plan modifié', true); await loadOrgs(org.id);
+});
+
+async function loadMeters() {
+  const list = await api(`/organizations/${org.id}/meters`);
+  $('#meters').innerHTML = list.length ? list.map(m =>
+    `<div class="meter"><span>${esc(m.name)} <span class="mut">#${m.id}</span></span><button class="sec" data-id="${m.id}" data-name="${esc(m.name)}">Ouvrir</button></div>`).join('')
+    : '<p class="mut">Aucun compteur.</p>';
+  document.querySelectorAll('#meters button').forEach(b => b.onclick = guard(() => openMeter(+b.dataset.id, b.dataset.name)));
+}
+$('#bAddMeter').onclick = guard(async () => {
+  const name = $('#mName').value.trim(); if (name.length < 2) throw new Error('Nom trop court');
+  let b = await api(`/organizations/${org.id}/buildings`);
+  const bid = b.length ? b[0].id : (await post(`/organizations/${org.id}/buildings`, { name: 'Bâtiment principal', address: null })).id;
+  await post(`/organizations/${org.id}/meters`, { name, building_id: bid, tariff_id: null });
+  $('#mName').value = ''; say('Compteur ajouté', true); await loadMeters();
+});
+
+const base = () => `/organizations/${org.id}/meters/${meter.id}`;
+async function openMeter(id, name) {
+  meter = { id, name }; $('#dTitle').textContent = name;
+  $('#detail').classList.remove('hide');
+  await refresh();
+}
+async function refresh() {
+  await Promise.all([showForecast(), showAlerts(), showCost()]);
+}
+function chart(rows) {
+  if (!rows.length) return '<p class="mut">Aucune prévision. Cliquez sur « Calculer ».</p>';
+  const W = 640, H = 240, p = 40;
+  const max = Math.max(...rows.map(r => r.upper_kw)) * 1.1 || 1;
+  const x = i => p + i * (W - 2 * p) / Math.max(rows.length - 1, 1);
+  const y = v => H - p - (v / max) * (H - 2 * p);
+  const band = rows.map((r, i) => `${x(i)},${y(r.upper_kw)}`).concat(rows.map((r, i) => `${x(i)},${y(r.lower_kw)}`).reverse()).join(' ');
+  const line = rows.map((r, i) => `${x(i)},${y(r.value_kw)}`).join(' ');
+  const d = s => new Date(s).toISOString().slice(0, 16).replace('T', ' ');
+  return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Prévision">
+    <line x1="${p}" y1="${H - p}" x2="${W - p}" y2="${H - p}" stroke="currentColor" opacity=".3"/>
+    <line x1="${p}" y1="${p / 2}" x2="${p}" y2="${H - p}" stroke="currentColor" opacity=".3"/>
+    <polygon points="${band}" fill="var(--pri)" opacity=".2"/>
+    <polyline points="${line}" fill="none" stroke="var(--pri)" stroke-width="2.5"/>
+    <text x="${p - 4}" y="${p / 2 + 4}" text-anchor="end" font-size="11" fill="currentColor">${max.toFixed(1)} kW</text>
+    <text x="${p}" y="${H - 12}" font-size="11" fill="currentColor">${d(rows[0].target_ts)}</text>
+    <text x="${W - p}" y="${H - 12}" font-size="11" text-anchor="end" fill="currentColor">${d(rows.at(-1).target_ts)}</text>
+  </svg><p class="mut">Ligne : prévision. Zone : intervalle de prévision (10 % à 90 %).</p>`;
+}
+async function showForecast() {
+  try { $('#chart').innerHTML = chart(await api(`${base()}/forecast?horizon=${$('#hz').value}`)); }
+  catch (e) { $('#chart').innerHTML = `<p class="mut">${esc(e.message)}</p>`; }
+}
+async function showAlerts() {
+  try {
+    const a = await api(`${base()}/alerts`);
+    $('#alerts').innerHTML = a.length ? `<table>${a.map(x => `<tr><td>${esc(x.explanation)}</td></tr>`).join('')}</table>` : 'Aucune anomalie détectée.';
+  } catch (e) { $('#alerts').textContent = e.message; }
+}
+async function showCost() {
+  try {
+    const c = await api(`${base()}/cost`);
+    $('#cost').innerHTML = `<b>Coût prévu pour ${esc(c.month)} : ${c.total_cost}</b> (${c.kwh_total} kWh, dont ${c.estimated_kwh} kWh estimés sur ${c.estimated_hours} h).`;
+  } catch (e) { $('#cost').textContent = 'Coût : ' + e.message; }
+}
+$('#hz').onchange = guard(showForecast);
+for (const [id, hz] of [['#b24', '24h'], ['#b7', '7d']]) {
+  $(id).onclick = guard(async () => {
+    say('Calcul en cours…', true);
+    await api(`${base()}/forecast/run?horizon=${hz}`, { method: 'POST' });
+    $('#hz').value = hz; say('Prévision calculée', true); await refresh();
+  });
+}
+$('#bImport').onclick = guard(async () => {
+  const f = $('#csv').files[0]; if (!f) throw new Error('Choisissez un fichier CSV');
+  say('Import en cours, patientez…', true);
+  const fd = new FormData(); fd.append('file', f);
+  const r = await api(`${base()}/import`, { method: 'POST', body: fd });
+  await api(`${base()}/../../../../..`.replace(/.*/, '/organizations/' + org.id + '/meters/' + meter.id)).catch(() => {});
+  say(`Import terminé : ${r.inserted} mesures, ${r.gaps_count} trous. Lancez l'agrégation (nuit) ou voyez ci-dessous.`, true);
+});
+$('#bTariff').onclick = guard(async () => {
+  const t = await post(`/organizations/${org.id}/tariffs`, { name: 'Tarif standard', price_peak: 1.5, price_offpeak: 0.9, peak_start: '06:00:00', peak_end: '22:00:00' });
+  const m = await api(base());
+  await api(base(), { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: m.name, building_id: m.building_id, tariff_id: t.id }) });
+  say('Tarif associé', true); await showCost();
+});
+
+show(); if (token) guard(loadOrgs)();
+</script>
+</body>
+</html>
