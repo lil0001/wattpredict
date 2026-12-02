@@ -145,7 +145,7 @@ erDiagram
 | Agrégats | clé primaire composée (`meter_id`, `ts`) : pas de doublon possible, recalcul idempotent. `ts` est le début de l'heure ou du jour (UTC) |
 | Trous de mesure | `coverage` = part des minutes présentes ; `is_gap` = vrai si `coverage < 0.8` ; aucune valeur inventée ; pas d'imputation des trous de plus de 6 h |
 | Tarif | heures pleines et creuses (`price_peak`, `price_offpeak`, `peak_start`, `peak_end`) ; un tarif est lié à un ou plusieurs compteurs |
-| Plans | colonne `plan` (`free` ou `pro`) sur `organizations` ; les limites sont dans le code (dictionnaire de configuration) |
+| Plans | colonne `plan` (`free` ou `pro`) sur `organizations` ; les limites sont dans le code (`app/core/plans.py`) |
 | Prévisions | `horizon` = `24h` ou `7d` ; bornes `lower_kw` et `upper_kw` = intervalle de prévision ; unique (`meter_id`, `horizon`, `target_ts`) |
 | Anomalies | `residual_kw` = réel − prévu ; `explanation` = texte (heure, ampleur, sens de l'écart) ; unique (`meter_id`, `ts`) |
 
@@ -164,17 +164,17 @@ erDiagram
 
 UCI Individual Household Electric Power Consumption (DOI 10.24432/C58K54, CC BY 4.0). Pour simuler plusieurs compteurs, la série est découpée et décalée dans le temps. La méthode est décrite dans `docs/simulation.md`.
 
-## État d'implémentation (fin de la semaine 4)
+## État d'implémentation (fin de la semaine 5)
 
 | Tables | Statut |
 |---|---|
-| users, organizations, memberships | Implémentées (semaine 1 et 2) |
+| users, organizations, memberships | Implémentées (semaines 1 et 2) |
 | invitations, api_keys | Implémentées (semaine 2) |
 | buildings, tariffs, meters | Implémentées (semaine 2) |
 | readings, hourly_agg, daily_agg | Implémentées (semaine 3) |
 | forecasts, anomalies | Implémentées (semaine 4) |
 
-Toutes les tables existantes sont créées par des migrations Alembic (dossier `migrations/versions`).
+La semaine 5 n'a pas ajouté de table : les plans, le coût et le rapport mensuel s'appuient sur les tables existantes. Toutes les tables sont créées par des migrations Alembic (dossier `migrations/versions`).
 
 ## Règles implémentées (semaine 2)
 
@@ -209,5 +209,18 @@ Toutes les tables existantes sont créées par des migrations Alembic (dossier `
 | Intervalle | Régression par quantiles 10 % et 90 % : `lower_kw` et `upper_kw` (intervalle visé à 80 %). |
 | Anomalies | Résidu = réel − prévu sur les 7 derniers jours ; alerte si \|résidu\| > 3 écarts-types, avec explication (heure, ampleur, sens de l'écart). |
 | Tâche nocturne | `forecast_all` à 03:00, après l'agrégation de 02:30. Les prévisions précédentes sont remplacées à chaque calcul. |
-| Endpoints | `POST /organizations/{org_id}/meters/{meter_id}/forecast/run` (owner/admin), `GET .../forecast` (horizon `24h` seulement pour l'instant), `GET .../alerts`. Membres : lecture seule. Autre organisation : `404`. |
-| Limite connue | L'horizon `7d` n'est pas encore disponible (prévu en semaine 5 avec les plans). |
+| Endpoints | `POST /organizations/{org_id}/meters/{meter_id}/forecast/run` (owner/admin), `GET .../forecast`, `GET .../alerts`. Membres : lecture seule. Autre organisation : `404`. |
+
+## Règles implémentées (semaine 5)
+
+| Sujet | Règle |
+|---|---|
+| Plans | Définis dans `app/core/plans.py`. Gratuit : 1 compteur, horizon `24h`, ni alertes ni rapports. Pro : 50 compteurs, horizons `24h` et `7d`, alertes et rapports. Une fonctionnalité hors plan renvoie `403` avec un message explicite (par exemple « Votre plan Gratuit est limité à 1 compteur(s). Passez au plan Pro. »). |
+| Changement de plan | `PUT /organizations/{org_id}/plan` : simulation, sans paiement. |
+| Prévision 7 jours | Horizon `7d` réservé au plan Pro, calculé à partir des données journalières. Un horizon inconnu renvoie `400`. |
+| Tâche nocturne par plan | `forecast_all` calcule la prévision `24h` pour tous les compteurs et la prévision `7d` uniquement pour les organisations Pro. Un compteur sans assez de données est ignoré avec un message, sans bloquer les autres. |
+| Alertes | `GET .../alerts` réservé au plan Pro (`403` sinon), de la plus récente à la plus ancienne, 100 par défaut et 500 au maximum. |
+| Coût du mois | `GET /organizations/{org_id}/meters/{meter_id}/cost`. Heures mesurées du mois de la dernière mesure, heures restantes estimées avec la baseline. Heures pleines et creuses selon le tarif du compteur. Minimum 14 jours de données valides ; sans tarif associé, `400`. La réponse distingue `measured_kwh` et `estimated_kwh`. |
+| Agrégation à la demande | `POST /organizations/{org_id}/meters/{meter_id}/aggregate` (owner/admin) recalcule `hourly_agg` et `daily_agg` du compteur (idempotent). Utilisé par le bouton de l'interface web. |
+| Rapport mensuel | `GET /organizations/{org_id}/report?month=AAAA-MM` (plan Pro, tout membre). Par compteur : kWh mesurés (pleines et creuses), coût, heures avec données, heures manquantes, heures partielles, couverture, anomalies du mois. Les heures sans mesure ne sont pas estimées. Sans paramètre, le dernier mois agrégé est utilisé ; sans donnée agrégée, `400` ; mois invalide, `422`. |
+| Interface web | Page unique servie par l'API sur `/app/` : connexion, organisations, compteurs, import CSV, agrégation, prévisions, alertes, coût. Le rapport mensuel n'a pas d'écran. |
