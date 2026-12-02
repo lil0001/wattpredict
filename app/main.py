@@ -17,6 +17,7 @@ from app.routers import (
     meters,
     organizations,
     readings,
+    report,
     tariffs,
 )
 
@@ -33,6 +34,7 @@ app.include_router(readings.router)
 app.include_router(forecasts.router)
 app.include_router(cost.router)
 app.include_router(aggregation.router)
+app.include_router(report.router)
 
 
 @app.get("/health")
