@@ -7,6 +7,7 @@ from sqlalchemy.orm import Session
 from app.core.config import settings
 from app.db import get_db
 from app.routers import (
+    aggregation,
     api_keys,
     auth,
     buildings,
@@ -16,6 +17,7 @@ from app.routers import (
     meters,
     organizations,
     readings,
+    report,
     tariffs,
 )
 
@@ -31,6 +33,8 @@ app.include_router(meters.router)
 app.include_router(readings.router)
 app.include_router(forecasts.router)
 app.include_router(cost.router)
+app.include_router(aggregation.router)
+app.include_router(report.router)
 
 
 @app.get("/health")
