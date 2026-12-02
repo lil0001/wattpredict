@@ -54,3 +54,12 @@ def check_alerts(db: Session, org_id: int) -> None:
             status_code=403,
             detail=f"Les alertes d'anomalie ne sont pas incluses dans le plan {limits['label']}.",
         )
+
+
+def check_reports(db: Session, org_id: int) -> None:
+    limits = get_limits(db, org_id)
+    if not limits["reports"]:
+        raise HTTPException(
+            status_code=403,
+            detail=f"Les rapports mensuels ne sont pas inclus dans le plan {limits['label']}.",
+        )
