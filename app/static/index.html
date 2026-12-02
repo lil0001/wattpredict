@@ -64,6 +64,7 @@ svg{width:100%;height:auto}
       <button id="bTariff" class="sec">Associer un tarif standard (1,5 / 0,9 ; 06h-22h)</button>
       <input id="csv" type="file" accept=".csv">
       <button id="bImport" class="sec">Importer le CSV</button>
+       <button id="bAgg" class="sec">Agréger les données</button>
     </div>
     <div class="row">
       <button id="b24">Calculer la prévision 24 h</button>
@@ -230,8 +231,13 @@ $('#bTariff').onclick = guard(async () => {
   await api(base(), { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: m.name, building_id: m.building_id, tariff_id: t.id }) });
   say('Tarif associé', true); await showCost();
 });
-
+$('#bAgg').onclick = guard(async () => {
+  say('Agrégation en cours…', true);
+  const r = await api(`${base()}/aggregate`, { method: 'POST' });
+  say(`Agrégation terminée : ${r.hourly_rows} heures, ${r.daily_rows} jours.`, true);
+});
 show(); if (token) guard(loadOrgs)();
+
 </script>
 </body>
 </html>
