@@ -2,241 +2,367 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>WattPredict</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<script src="https://cdn.tailwindcss.com/3.4.17"></script>
+<script src="https://cdn.jsdelivr.net/npm/lucide@0.462.0/dist/umd/lucide.min.js"></script>
+<script>
+tailwind.config={theme:{extend:{fontFamily:{sans:['Inter','system-ui','sans-serif']},colors:{bg:'var(--bg)',card:'var(--card)',line:'var(--line)',ink:'var(--ink)',mut:'var(--mut)',pri:'var(--pri)',soft:'var(--soft)',cy:'var(--cy)'}}}}
+</script>
 <style>
-:root{--bg:#f6f7f9;--card:#fff;--tx:#1b1f24;--mut:#667085;--pri:#0b6e4f;--bd:#dde1e6;--err:#b3261e;--ok:#0b6e4f}
-@media (prefers-color-scheme: dark){:root{--bg:#14171a;--card:#1d2125;--tx:#e8eaed;--mut:#9aa0a6;--pri:#3ecf8e;--bd:#2f353b;--err:#f2b8b5;--ok:#3ecf8e}}
-*{box-sizing:border-box}
-body{margin:0;font-family:system-ui,Segoe UI,Arial,sans-serif;background:var(--bg);color:var(--tx)}
-header{display:flex;gap:12px;align-items:center;justify-content:space-between;padding:12px 20px;background:var(--card);border-bottom:1px solid var(--bd);flex-wrap:wrap}
-h1{font-size:1.2rem;margin:0;color:var(--pri)}
-main{max-width:900px;margin:20px auto;padding:0 16px;display:grid;gap:16px}
-.card{background:var(--card);border:1px solid var(--bd);border-radius:10px;padding:16px}
-h2{margin:0 0 10px;font-size:1.05rem}
-input,select,button{font:inherit;padding:8px 10px;border-radius:8px;border:1px solid var(--bd);background:var(--card);color:var(--tx)}
-button{background:var(--pri);color:#fff;border:0;cursor:pointer}
-button.sec{background:transparent;color:var(--tx);border:1px solid var(--bd)}
-.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:8px 0}
-.mut{color:var(--mut);font-size:.9rem}
-.badge{padding:2px 8px;border-radius:99px;border:1px solid var(--bd);font-size:.8rem}
-#msg{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);padding:10px 16px;border-radius:8px;background:var(--card);border:1px solid var(--bd);display:none;max-width:90%}
-#msg.err{color:var(--err)}#msg.ok{color:var(--ok)}
-.meter{display:flex;justify-content:space-between;align-items:center;padding:8px 0;border-top:1px solid var(--bd)}
-table{width:100%;border-collapse:collapse;font-size:.9rem}td,th{padding:6px;border-top:1px solid var(--bd);text-align:left}
-svg{width:100%;height:auto}
-.hide{display:none!important}
-#auth{max-width:380px;margin:60px auto}
+:root{--bg:#F6F8FC;--card:#FFFFFF;--line:#E2E8F0;--ink:#0B1437;--mut:#64748B;--pri:#4F46E5;--soft:#EEF2FF;--cy:#0891B2;--ok:#059669;--warn:#D97706;--bad:#DC2626;color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0A1030;--card:#111A42;--line:#26336B;--ink:#E6EAFB;--mut:#96A3D0;--pri:#818CF8;--soft:#1B2756;--cy:#22D3EE;--ok:#34D399;--warn:#FBBF24;--bad:#F87171;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0A1030;--card:#111A42;--line:#26336B;--ink:#E6EAFB;--mut:#96A3D0;--pri:#818CF8;--soft:#1B2756;--cy:#22D3EE;--ok:#34D399;--warn:#FBBF24;--bad:#F87171;color-scheme:dark}
+html{height:100%;scroll-padding-top:env(safe-area-inset-top,0px)}
+body{background:var(--bg);color:var(--ink);font-family:Inter,system-ui,sans-serif;min-height:100%}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);background:var(--card);z-index:25}
 </style>
 </head>
 <body>
-<div id="auth" class="card hide">
-  <h1>WattPredict</h1>
-  <p class="mut">Prévision de consommation électrique pour vos bâtiments.</p>
-  <div class="row"><input id="email" type="email" placeholder="E-mail" style="flex:1"></div>
-  <div class="row"><input id="pwd" type="password" placeholder="Mot de passe" style="flex:1"></div>
-  <div class="row"><button id="bLogin">Se connecter</button><button id="bReg" class="sec">Créer un compte</button></div>
-</div>
-
-<div id="app" class="hide">
-<header>
-  <h1>WattPredict</h1>
-  <div class="row" style="margin:0">
-    <select id="orgSel"></select>
-    <span id="plan" class="badge"></span>
-    <button id="bPlan" class="sec"></button>
-    <button id="bNewOrg" class="sec">+ Organisation</button>
-    <button id="bOut" class="sec">Déconnexion</button>
-  </div>
-</header>
-<main>
-  <section class="card">
-    <h2>Compteurs</h2>
-    <div id="meters"></div>
-    <div class="row">
-      <input id="mName" placeholder="Nom du nouveau compteur">
-      <button id="bAddMeter">Ajouter</button>
-    </div>
-  </section>
-  <section id="detail" class="card hide">
-    <h2 id="dTitle"></h2>
-    <div class="row">
-      <button id="bTariff" class="sec">Associer un tarif standard (1,5 / 0,9 ; 06h-22h)</button>
-      <input id="csv" type="file" accept=".csv">
-      <button id="bImport" class="sec">Importer le CSV</button>
-       <button id="bAgg" class="sec">Agréger les données</button>
-    </div>
-    <div class="row">
-      <button id="b24">Calculer la prévision 24 h</button>
-      <button id="b7">Calculer la prévision 7 jours</button>
-      <select id="hz"><option value="24h">Afficher 24 h</option><option value="7d">Afficher 7 jours</option></select>
-    </div>
-    <div id="chart"></div>
-    <p id="cost" class="mut"></p>
-    <h2>Alertes d'anomalie</h2>
-    <div id="alerts" class="mut"></div>
-  </section>
-</main>
-</div>
-<div id="msg"></div>
-
+<div id="app"></div><div id="modal"></div><div id="toast"></div>
 <script>
-const $ = s => document.querySelector(s);
-const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-let token = sessionStorage.getItem('tk'), orgs = [], org = null, meter = null;
+/* Services API WattPredict : seuls les endpoints existants du backend FastAPI sont appelés. */
+const API = { base: '', tk: sessionStorage.getItem('wp_tk'), onAuthLost: () => {} };
 
-function say(text, ok) {
-  const m = $('#msg'); m.textContent = text; m.className = ok ? 'ok' : 'err'; m.style.display = 'block';
-  clearTimeout(say.t); say.t = setTimeout(() => m.style.display = 'none', 5000);
+class ApiError extends Error {
+  constructor(status, message) { super(message); this.status = status; }
 }
-async function api(path, opt = {}) {
-  opt.headers = Object.assign({}, opt.headers, token ? { Authorization: 'Bearer ' + token } : {});
-  const r = await fetch(path, opt);
+
+async function http(path, { method = 'GET', json, form, body } = {}) {
+  const h = {};
+  if (API.tk) h.Authorization = 'Bearer ' + API.tk;
+  let b = body;
+  if (json !== undefined) { h['Content-Type'] = 'application/json'; b = JSON.stringify(json); }
+  if (form) b = new URLSearchParams(form);
+  let r;
+  try { r = await fetch(API.base + path, { method, headers: h, body: b }); }
+  catch { throw new ApiError(0, 'Serveur injoignable. Vérifiez que l’API est démarrée.'); }
   const ct = r.headers.get('content-type') || '';
-  const data = r.status === 204 ? null : (ct.includes('json') ? await r.json() : await r.text());
-  if (r.status === 401 && token) { logout(); throw new Error('Session expirée, reconnectez-vous.'); }
+  const d = r.status === 204 ? null : ct.includes('json') ? await r.json() : await r.text();
+  if (r.status === 401 && API.tk) { API.setToken(null); API.onAuthLost(); }
   if (!r.ok) {
-    const d = data && data.detail;
-    throw new Error(typeof d === 'string' ? d : d ? 'Données invalides' : 'Erreur ' + r.status);
+    const m = d && d.detail;
+    throw new ApiError(r.status, typeof m === 'string' ? m
+      : Array.isArray(m) ? 'Données invalides : ' + m.map(x => x.msg).join(', ') : 'Erreur ' + r.status);
   }
-  return data;
+  return d;
 }
-const post = (p, body) => api(p, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
-const guard = fn => async (...a) => { try { await fn(...a); } catch (e) { say(e.message); } };
 
-function show() {
-  $('#auth').classList.toggle('hide', !!token);
-  $('#app').classList.toggle('hide', !token);
-}
-function logout() { token = null; sessionStorage.removeItem('tk'); show(); }
+const O = id => `/organizations/${id}`;
+const M = (o, m) => `${O(o)}/meters/${m}`;
 
-async function login() {
-  const body = new URLSearchParams({ username: $('#email').value.trim(), password: $('#pwd').value });
-  const r = await fetch('/auth/login', { method: 'POST', body });
-  if (!r.ok) throw new Error('E-mail ou mot de passe incorrect');
-  token = (await r.json()).access_token; sessionStorage.setItem('tk', token);
-  show(); await loadOrgs();
-}
-$('#bLogin').onclick = guard(login);
-$('#bReg').onclick = guard(async () => {
-  await post('/auth/register', { email: $('#email').value.trim(), password: $('#pwd').value });
-  say('Compte créé', true); await login();
-});
-$('#bOut').onclick = logout;
-
-async function loadOrgs(keep) {
-  orgs = await api('/organizations');
-  $('#orgSel').innerHTML = orgs.map(o => `<option value="${o.id}">${esc(o.name)}</option>`).join('');
-  if (!orgs.length) { org = null; $('#meters').innerHTML = '<p class="mut">Créez votre première organisation.</p>'; return; }
-  if (keep) $('#orgSel').value = keep;
-  await pickOrg();
-}
-async function pickOrg() {
-  org = orgs.find(o => o.id == $('#orgSel').value) || orgs[0]; meter = null;
-  $('#detail').classList.add('hide');
-  $('#plan').textContent = 'Plan ' + (org.plan === 'pro' ? 'Pro' : 'Gratuit');
-  $('#bPlan').textContent = org.plan === 'pro' ? 'Repasser en Gratuit' : 'Passer au Pro';
-  $('#bPlan').classList.toggle('hide', org.role !== 'owner');
-  await loadMeters();
-}
-$('#orgSel').onchange = guard(pickOrg);
-$('#bNewOrg').onclick = guard(async () => {
-  const name = prompt("Nom de l'organisation ?"); if (!name) return;
-  const o = await post('/organizations', { name }); await loadOrgs(o.id);
-});
-$('#bPlan').onclick = guard(async () => {
-  const plan = org.plan === 'pro' ? 'free' : 'pro';
-  await api(`/organizations/${org.id}/plan`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ plan }) });
-  say('Plan modifié', true); await loadOrgs(org.id);
+Object.assign(API, {
+  setToken(t) { this.tk = t; t ? sessionStorage.setItem('wp_tk', t) : sessionStorage.removeItem('wp_tk'); },
+  // Authentification
+  login: (email, password) => http('/auth/login', { method: 'POST', form: { username: email, password } }),
+  register: (email, password) => http('/auth/register', { method: 'POST', json: { email, password } }),
+  me: () => http('/auth/me'),
+  // Organisations, membres, invitations, plan
+  orgs: () => http('/organizations'),
+  newOrg: name => http('/organizations', { method: 'POST', json: { name } }),
+  setPlan: (o, plan) => http(O(o) + '/plan', { method: 'PUT', json: { plan } }),
+  members: o => http(O(o) + '/members'),
+  setRole: (o, u, role) => http(`${O(o)}/members/${u}`, { method: 'PATCH', json: { role } }),
+  rmMember: (o, u) => http(`${O(o)}/members/${u}`, { method: 'DELETE' }),
+  invite: (o, email, role) => http(O(o) + '/invitations', { method: 'POST', json: { email, role } }),
+  accept: token => http('/invitations/accept', { method: 'POST', json: { token } }),
+  // Bâtiments, tarifs, compteurs
+  buildings: o => http(O(o) + '/buildings'),
+  saveBuilding: (o, id, d) => http(id ? `${O(o)}/buildings/${id}` : O(o) + '/buildings', { method: id ? 'PUT' : 'POST', json: d }),
+  delBuilding: (o, id) => http(`${O(o)}/buildings/${id}`, { method: 'DELETE' }),
+  tariffs: o => http(O(o) + '/tariffs'),
+  newTariff: (o, d) => http(O(o) + '/tariffs', { method: 'POST', json: d }),
+  meters: o => http(O(o) + '/meters'),
+  saveMeter: (o, id, d) => http(id ? M(o, id) : O(o) + '/meters', { method: id ? 'PUT' : 'POST', json: d }),
+  delMeter: (o, id) => http(M(o, id), { method: 'DELETE' }),
+  // Données, prévisions, alertes, coût
+  importCsv: (o, m, file) => { const fd = new FormData(); fd.append('file', file); return http(M(o, m) + '/import', { method: 'POST', body: fd }); },
+  aggregate: (o, m) => http(M(o, m) + '/aggregate', { method: 'POST' }),
+  runForecast: (o, m, h) => http(`${M(o, m)}/forecast/run?horizon=${h}`, { method: 'POST' }),
+  forecast: (o, m, h) => http(`${M(o, m)}/forecast?horizon=${h}`),
+  alerts: (o, m) => http(M(o, m) + '/alerts'),
+  cost: (o, m) => http(M(o, m) + '/cost'),
 });
 
-async function loadMeters() {
-  const list = await api(`/organizations/${org.id}/meters`);
-  $('#meters').innerHTML = list.length ? list.map(m =>
-    `<div class="meter"><span>${esc(m.name)} <span class="mut">#${m.id}</span></span><button class="sec" data-id="${m.id}" data-name="${esc(m.name)}">Ouvrir</button></div>`).join('')
-    : '<p class="mut">Aucun compteur.</p>';
-  document.querySelectorAll('#meters button').forEach(b => b.onclick = guard(() => openMeter(+b.dataset.id, b.dataset.name)));
-}
-$('#bAddMeter').onclick = guard(async () => {
-  const name = $('#mName').value.trim(); if (name.length < 2) throw new Error('Nom trop court');
-  let b = await api(`/organizations/${org.id}/buildings`);
-  const bid = b.length ? b[0].id : (await post(`/organizations/${org.id}/buildings`, { name: 'Bâtiment principal', address: null })).id;
-  await post(`/organizations/${org.id}/meters`, { name, building_id: bid, tariff_id: null });
-  $('#mName').value = ''; say('Compteur ajouté', true); await loadMeters();
-});
+/* Interface WattPredict : toutes les données viennent de l’API (voir api.js). */
+const $ = s => document.querySelector(s);
+const E = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const C = 'bg-card border border-line rounded-xl shadow-sm';
+const I = 'w-full rounded-lg border border-line bg-card px-3 py-2 text-sm outline-none transition focus:ring-2 focus:ring-pri';
+const B = 'inline-flex items-center justify-center gap-2 rounded-lg bg-pri px-3.5 py-2 text-sm font-medium text-white shadow-sm transition hover:opacity-90 disabled:opacity-40';
+const G = 'inline-flex items-center justify-center gap-2 rounded-lg border border-line bg-card px-3 py-2 text-sm font-medium transition hover:bg-soft disabled:pointer-events-none disabled:opacity-40';
+const ic = (n, c = 'h-4 w-4') => `<i data-lucide="${n}" class="${c}"></i>`;
+const bd = (t, tone = 'mut') => `<span class="inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium" style="--c:var(--${tone});background:color-mix(in srgb,var(--c) 14%,transparent);color:var(--c)">${t}</span>`;
+const RL = { owner: 'Propriétaire', admin: 'Administrateur', member: 'Membre' };
+const NAV = [['dash', 'Tableau de bord', 'layout-dashboard'], ['meters', 'Compteurs', 'gauge'], ['buildings', 'Bâtiments', 'building-2'], ['members', 'Membres', 'users'], ['plans', 'Abonnement', 'credit-card']];
+const S = { user: null, orgs: [], org: null, meters: [], buildings: [], tariffs: [], page: 'dash', meter: null, tab: 'fc', hz: '24h', fb: '', q: '', reg: false, menu: false };
+const ed = () => S.org && S.org.role !== 'member', own = () => S.org && S.org.role === 'owner', pro = () => S.org && S.org.plan === 'pro';
+const n1 = v => Number(v).toLocaleString('fr-FR', { maximumFractionDigits: 1 });
+const hm = s => new Date(s).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
+const dt = s => new Date(s).toLocaleString('fr-FR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+const dd = s => new Date(s).toLocaleDateString('fr-FR', { weekday: 'short', day: '2-digit', month: '2-digit' });
 
-const base = () => `/organizations/${org.id}/meters/${meter.id}`;
-async function openMeter(id, name) {
-  meter = { id, name }; $('#dTitle').textContent = name;
-  $('#detail').classList.remove('hide');
-  await refresh();
+const card = h => `<div class="${C} p-4">${h}</div>`;
+const empty = (i, t, s, x = '') => `<div class="grid place-items-center gap-2 p-10 text-center">${ic(i, 'h-10 w-10 text-mut')}<p class="font-medium">${t}</p><p class="max-w-md text-sm text-mut">${s}</p>${x}</div>`;
+const lock = (s, up = 1) => empty('lock', up ? 'Réservé au plan Pro' : 'Accès restreint', s, up ? `<button class="${B}" onclick="go('plans')">Voir les offres</button>` : '');
+const errBox = e => card(empty('triangle-alert', e.status === 403 ? 'Accès refusé' : e.status === 404 ? 'Introuvable' : 'Une erreur est survenue', E(e.message), `<button class="${G}" onclick="show()">Réessayer</button>`));
+const skel = `<div class="animate-pulse space-y-4"><div class="h-8 w-1/3 rounded bg-soft"></div><div class="grid gap-4 sm:grid-cols-4">${'<div class="h-24 rounded-xl bg-soft"></div>'.repeat(4)}</div><div class="h-64 rounded-xl bg-soft"></div></div>`;
+const head = (t, s, x = '') => `<div class="flex flex-wrap items-end justify-between gap-3"><div><h2 class="text-xl font-semibold">${t}</h2><p class="text-sm text-mut">${s}</p></div>${x}</div>`;
+const th = (...c) => `<thead class="text-left text-xs uppercase text-mut"><tr>${c.map((x, i) => `<th class="px-4 py-3 ${x.startsWith('>') ? 'text-right' : ''}">${x.replace('>', '')}</th>`).join('')}</tr></thead>`;
+
+function toast(t, err) { const e = $('#toast'); e.innerHTML = `<div class="fixed bottom-4 left-1/2 z-[60] max-w-[90%] -translate-x-1/2 rounded-lg px-4 py-2 text-sm text-white shadow-lg" style="background:${err ? 'var(--bad)' : 'var(--ink)'};color:${err ? '#fff' : 'var(--card)'}" role="status">${E(t)}</div>`; clearTimeout(toast.t); toast.t = setTimeout(() => e.innerHTML = '', 3200); }
+function openM(h) { $('#modal').innerHTML = `<div class="fixed inset-0 z-50 grid place-items-center bg-black/40 p-4" onclick="if(event.target===this)closeM()"><div class="${C} max-h-[90vh] w-full max-w-md overflow-y-auto p-5" role="dialog" aria-modal="true">${h}</div></div>`; lucide.createIcons(); }
+function closeM() { $('#modal').innerHTML = ''; }
+function form(title, fields, ok, submit) {
+  const f = x => `<div><label class="mb-1 block text-sm font-medium" for="f_${x.k}">${x.l}</label>${x.opts ? `<select id="f_${x.k}" class="${I}">${x.opts.map(o => `<option value="${o[0]}" ${String(o[0]) === String(x.v ?? '') ? 'selected' : ''}>${E(o[1])}</option>`).join('')}</select>` : `<input id="f_${x.k}" type="${x.t || 'text'}" value="${E(x.v ?? '')}" placeholder="${x.ph || ''}" class="${I}">`}</div>`;
+  openM(`<h3 class="text-lg font-semibold">${title}</h3><form id="mf" class="mt-4 space-y-3" novalidate>${fields.map(f).join('')}<p id="mf_err" class="hidden text-sm" style="color:var(--bad)"></p><div class="flex justify-end gap-2 pt-2"><button type="button" class="${G}" onclick="closeM()">Annuler</button><button class="${B}">${ok}</button></div></form>`);
+  $('#mf').onsubmit = async e => {
+    e.preventDefault(); const v = {}; fields.forEach(x => v[x.k] = $('#f_' + x.k).value.trim());
+    try { await submit(v); closeM(); } catch (x) { const r = $('#mf_err'); r.textContent = x.message; r.classList.remove('hidden'); }
+  };
 }
-async function refresh() {
-  await Promise.all([showForecast(), showAlerts(), showCost()]);
+const confirmM = (t, s, fn) => openM(`<h3 class="text-lg font-semibold">${t}</h3><p class="mt-2 text-sm text-mut">${s}</p><div class="mt-5 flex justify-end gap-2"><button class="${G}" onclick="closeM()">Annuler</button><button class="${B}" style="background:var(--bad)" onclick="(${fn})()">Confirmer</button></div>`);
+
+/* ---------- Données ---------- */
+async function loadOrgs() {
+  S.orgs = await API.orgs();
+  S.org = S.orgs.find(o => S.org && o.id === S.org.id) || S.orgs[0] || null;
+  await loadOrg();
 }
-function chart(rows) {
-  if (!rows.length) return '<p class="mut">Aucune prévision. Cliquez sur « Calculer ».</p>';
-  const W = 640, H = 240, p = 40;
-  const max = Math.max(...rows.map(r => r.upper_kw)) * 1.1 || 1;
-  const x = i => p + i * (W - 2 * p) / Math.max(rows.length - 1, 1);
-  const y = v => H - p - (v / max) * (H - 2 * p);
-  const band = rows.map((r, i) => `${x(i)},${y(r.upper_kw)}`).concat(rows.map((r, i) => `${x(i)},${y(r.lower_kw)}`).reverse()).join(' ');
-  const line = rows.map((r, i) => `${x(i)},${y(r.value_kw)}`).join(' ');
-  const d = s => new Date(s).toISOString().slice(0, 16).replace('T', ' ');
-  return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Prévision">
-    <line x1="${p}" y1="${H - p}" x2="${W - p}" y2="${H - p}" stroke="currentColor" opacity=".3"/>
-    <line x1="${p}" y1="${p / 2}" x2="${p}" y2="${H - p}" stroke="currentColor" opacity=".3"/>
-    <polygon points="${band}" fill="var(--pri)" opacity=".2"/>
-    <polyline points="${line}" fill="none" stroke="var(--pri)" stroke-width="2.5"/>
-    <text x="${p - 4}" y="${p / 2 + 4}" text-anchor="end" font-size="11" fill="currentColor">${max.toFixed(1)} kW</text>
-    <text x="${p}" y="${H - 12}" font-size="11" fill="currentColor">${d(rows[0].target_ts)}</text>
-    <text x="${W - p}" y="${H - 12}" font-size="11" text-anchor="end" fill="currentColor">${d(rows.at(-1).target_ts)}</text>
-  </svg><p class="mut">Ligne : prévision. Zone : intervalle de prévision (10 % à 90 %).</p>`;
+async function loadOrg() {
+  if (!S.org) { S.meters = S.buildings = S.tariffs = []; return; }
+  const o = S.org.id;
+  [S.meters, S.buildings, S.tariffs] = await Promise.all([API.meters(o), API.buildings(o), API.tariffs(o)]);
 }
-async function showForecast() {
-  try { $('#chart').innerHTML = chart(await api(`${base()}/forecast?horizon=${$('#hz').value}`)); }
-  catch (e) { $('#chart').innerHTML = `<p class="mut">${esc(e.message)}</p>`; }
+async function reload(msg) { try { await loadOrgs(); render(); if (msg) toast(msg); } catch (e) { toast(e.message, 1); } }
+
+/* ---------- Graphique ---------- */
+function chart(rows, fmt) {
+  if (!rows.length) return empty('line-chart', 'Aucune prévision', 'Recalculez la prévision de ce compteur pour afficher la courbe.');
+  const W = 720, H = 260, p = 44, mx = Math.max(...rows.map(r => r.hi)) * 1.1 || 1, n = rows.length;
+  const x = i => p + i * (W - 2 * p) / Math.max(n - 1, 1), y = v => H - p - v / mx * (H - 2 * p);
+  const band = rows.map((r, i) => x(i) + ',' + y(r.hi)).concat(rows.map((r, i) => x(i) + ',' + y(r.lo)).reverse()).join(' ');
+  const grid = [0, .5, 1].map(t => { const v = mx / 1.1 * t; return `<line x1="${p}" x2="${W - p}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)"/><text x="${p - 6}" y="${y(v) + 4}" text-anchor="end" font-size="11" fill="var(--mut)">${n1(v)}</text>`; }).join('');
+  const lab = [0, Math.floor((n - 1) / 2), n - 1].map(i => `<text x="${x(i)}" y="${H - 14}" text-anchor="middle" font-size="11" fill="var(--mut)">${fmt(rows[i].ts)}</text>`).join('');
+  const pts = rows.map((r, i) => `<circle cx="${x(i)}" cy="${y(r.v)}" r="4" fill="var(--cy)" opacity="${n > 30 ? 0 : 1}"><title>${fmt(r.ts)} : ${n1(r.v)} kW (intervalle ${n1(r.lo)} à ${n1(r.hi)})</title></circle>`).join('');
+  return `<svg viewBox="0 0 ${W} ${H}" class="w-full" role="img" aria-label="Courbe de prévision">${grid}<polygon points="${band}" fill="var(--cy)" opacity=".16"/><polyline points="${rows.map((r, i) => x(i) + ',' + y(r.v)).join(' ')}" fill="none" stroke="var(--cy)" stroke-width="2.5" stroke-linejoin="round"/>${pts}${lab}</svg>
+  <div class="flex flex-wrap gap-4 text-xs text-mut"><span class="flex items-center gap-1"><span class="h-0.5 w-4" style="background:var(--cy)"></span>Prévision (kW)</span><span class="flex items-center gap-1"><span class="h-3 w-4 rounded-sm" style="background:var(--cy);opacity:.2"></span>Intervalle de prévision</span></div>`;
 }
-async function showAlerts() {
+
+/* ---------- Authentification ---------- */
+function auth() {
+  const r = S.reg, f = (id, l, t, ph) => `<div><label class="mb-1 block text-sm font-medium" for="${id}">${l}</label><input id="${id}" type="${t}" placeholder="${ph}" class="${I}" autocomplete="${t === 'password' ? (r ? 'new-password' : 'current-password') : 'email'}"><p id="e_${id}" class="mt-1 hidden text-xs" style="color:var(--bad)"></p></div>`;
+  return `<div class="grid min-h-screen lg:grid-cols-2"><div class="hidden flex-col justify-between p-12 text-white lg:flex" style="background:linear-gradient(160deg,#0B1437,#312E81)"><div class="flex items-center gap-2 text-lg font-semibold">${ic('zap', 'h-5 w-5')} WattPredict</div><div><h1 class="text-4xl font-bold leading-tight">Anticipez votre consommation, maîtrisez votre facture.</h1><ul class="mt-8 space-y-3 text-white/90">${['Prévisions à 24 h et à 7 jours avec intervalle', 'Alertes d’anomalie expliquées', 'Coût du mois en heures pleines et creuses'].map(t => `<li class="flex gap-2">${ic('circle-check')} ${t}</li>`).join('')}</ul></div><p class="text-sm text-white/70">© 2026 WattPredict · ENSAM Casablanca</p></div>
+  <div class="flex items-center justify-center p-6"><form class="w-full max-w-sm space-y-4" onsubmit="return doAuth(event)" novalidate><div class="flex items-center gap-2 text-lg font-semibold text-pri lg:hidden">${ic('zap', 'h-5 w-5')} WattPredict</div><h2 class="text-2xl font-semibold">${r ? 'Créer un compte' : 'Connexion'}</h2><p class="text-sm text-mut">${r ? 'Créez votre compte puis votre organisation.' : 'Content de vous revoir.'}</p>${f('email', 'E-mail', 'email', 'vous@entreprise.ma')}${f('pwd', 'Mot de passe', 'password', '8 caractères minimum')}<p id="auth_err" class="hidden rounded-lg p-3 text-sm" style="color:var(--bad);background:color-mix(in srgb,var(--bad) 12%,transparent)"></p><button id="auth_btn" class="${B} w-full">${r ? 'Créer mon compte' : 'Se connecter'}</button><p class="text-center text-sm text-mut">${r ? 'Déjà inscrit ?' : 'Pas encore de compte ?'} <button type="button" class="font-medium text-pri" onclick="S.reg=!S.reg;render()">${r ? 'Se connecter' : 'Créer un compte'}</button></p></form></div></div>`;
+}
+async function doAuth(e) {
+  e.preventDefault(); let ok = true;
+  const chk = (id, bad, m) => { const el = $('#e_' + id); el.textContent = m; el.classList.toggle('hidden', !bad); $('#' + id).style.borderColor = bad ? 'var(--bad)' : ''; if (bad) ok = false; };
+  const em = $('#email').value.trim(), pw = $('#pwd').value;
+  chk('email', !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(em), 'Adresse e-mail invalide.');
+  chk('pwd', pw.length < 8, '8 caractères minimum.');
+  if (!ok) return false;
+  const err = $('#auth_err'), btn = $('#auth_btn'); err.classList.add('hidden'); btn.disabled = true;
   try {
-    const a = await api(`${base()}/alerts`);
-    $('#alerts').innerHTML = a.length ? `<table>${a.map(x => `<tr><td>${esc(x.explanation)}</td></tr>`).join('')}</table>` : 'Aucune anomalie détectée.';
-  } catch (e) { $('#alerts').textContent = e.message; }
+    if (S.reg) await API.register(em, pw);
+    API.setToken((await API.login(em, pw)).access_token);
+    S.user = await API.me(); S.page = 'dash'; await loadOrgs(); render(); toast('Bienvenue sur WattPredict');
+  } catch (x) { err.textContent = x.message; err.classList.remove('hidden'); btn.disabled = false; }
+  return false;
 }
-async function showCost() {
-  try {
-    const c = await api(`${base()}/cost`);
-    $('#cost').innerHTML = `<b>Coût prévu pour ${esc(c.month)} : ${c.total_cost}</b> (${c.kwh_total} kWh, dont ${c.estimated_kwh} kWh estimés sur ${c.estimated_hours} h).`;
-  } catch (e) { $('#cost').textContent = 'Coût : ' + e.message; }
+function logout() { API.setToken(null); Object.assign(S, { user: null, orgs: [], org: null, meters: [], buildings: [], tariffs: [], reg: false, menu: false }); render(); }
+
+/* ---------- Coque ---------- */
+function shell() {
+  const o = S.org;
+  return `<div class="${S.menu ? '' : 'hidden'} fixed inset-0 z-30 bg-black/40 lg:hidden" onclick="S.menu=false;render()"></div>
+  <aside class="fixed inset-y-0 left-0 z-40 flex w-64 flex-col border-r border-line bg-card p-4 pt-[calc(1rem+env(safe-area-inset-top,0px))] transition-transform lg:translate-x-0 ${S.menu ? '' : '-translate-x-full'}"><div class="mb-6 flex items-center gap-2 px-2 text-lg font-semibold text-pri">${ic('zap', 'h-5 w-5')} WattPredict</div>
+  <nav class="space-y-1">${NAV.map(([k, l, i]) => `<button onclick="go('${k}')" class="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition ${S.page === k || (k === 'meters' && S.page === 'det') ? 'bg-soft text-pri' : 'text-mut hover:bg-soft hover:text-ink'}">${ic(i)} ${l}</button>`).join('')}</nav>
+  ${o ? `<div class="mt-auto rounded-xl bg-soft p-3 text-xs text-mut"><p class="text-sm font-medium text-ink">${E(o.name)}</p><p class="mt-1">${RL[o.role]} · Plan ${pro() ? 'Pro' : 'Gratuit'}</p></div>` : ''}</aside>
+  <div class="lg:pl-64"><header class="sticky top-[env(safe-area-inset-top,0px)] z-20 flex items-center gap-2 border-b border-line bg-card px-4 py-3"><button class="${G} !px-2 lg:hidden" onclick="S.menu=true;render()" aria-label="Ouvrir le menu">${ic('menu')}</button>
+  <select class="${I} !w-auto max-w-[12rem] flex-1 sm:flex-none" onchange="switchOrg(+this.value)" aria-label="Organisation">${S.orgs.map(x => `<option value="${x.id}" ${o && x.id === o.id ? 'selected' : ''}>${E(x.name)}</option>`).join('')}</select>
+  <button class="${G} !px-2" onclick="newOrg()" aria-label="Créer une organisation" title="Nouvelle organisation">${ic('plus')}</button><span class="flex-1"></span>
+  <button class="${G} !px-2" onclick="toast('Notifications : consultez les anomalies dans la fiche d’un compteur')" aria-label="Notifications">${ic('bell')}</button>
+  <button class="${G} !px-2" onclick="theme()" aria-label="Changer de thème">${ic('sun-moon')}</button>
+  <span class="hidden max-w-[10rem] truncate text-sm text-mut sm:block">${E(S.user.email)}</span><button class="${G} !px-2" onclick="logout()" aria-label="Déconnexion">${ic('log-out')}</button></header>
+  <main id="main" class="mx-auto max-w-6xl p-4 sm:p-6"></main></div>`;
 }
-$('#hz').onchange = guard(showForecast);
-for (const [id, hz] of [['#b24', '24h'], ['#b7', '7d']]) {
-  $(id).onclick = guard(async () => {
-    say('Calcul en cours…', true);
-    await api(`${base()}/forecast/run?horizon=${hz}`, { method: 'POST' });
-    $('#hz').value = hz; say('Prévision calculée', true); await refresh();
+function theme() { const r = document.documentElement, d = r.dataset.theme === 'dark' || (!r.dataset.theme && matchMedia('(prefers-color-scheme:dark)').matches); r.dataset.theme = d ? 'light' : 'dark'; }
+function render() { $('#app').innerHTML = S.user ? shell() : auth(); if (S.user) show(); lucide.createIcons(); }
+async function show() {
+  const m = $('#main'); if (!m) return;
+  if (!S.org) { m.innerHTML = card(empty('building-2', 'Aucune organisation', 'Créez votre organisation ou rejoignez-en une avec un jeton d’invitation.', `<div class="flex gap-2"><button class="${B}" onclick="newOrg()">Créer une organisation</button><button class="${G}" onclick="acceptInv()">J’ai un jeton</button></div>`)); lucide.createIcons(); return; }
+  m.innerHTML = skel;
+  try { m.innerHTML = await VIEWS[S.page](); } catch (e) { m.innerHTML = errBox(e); }
+  lucide.createIcons();
+}
+function go(p) { S.page = p; S.menu = false; S.q = ''; render(); scrollTo(0, 0); }
+function openDet(id) { S.meter = id; S.tab = 'fc'; S.hz = '24h'; S.page = 'det'; render(); scrollTo(0, 0); }
+async function switchOrg(id) { S.org = S.orgs.find(o => o.id === id); S.page = 'dash'; await reload(); }
+const newOrg = () => form('Nouvelle organisation', [{ k: 'name', l: 'Nom', ph: 'Atlas Énergie' }], 'Créer', async v => { if (v.name.length < 2) throw new Error('Nom trop court (2 caractères minimum).'); const o = await API.newOrg(v.name); S.org = o; await loadOrgs(); S.org = S.orgs.find(x => x.id === o.id); await loadOrg(); S.page = 'dash'; render(); toast('Organisation créée'); });
+const acceptInv = () => form('Rejoindre une organisation', [{ k: 'token', l: 'Jeton d’invitation' }], 'Rejoindre', async v => { const o = await API.accept(v.token); S.org = o; await loadOrgs(); S.org = S.orgs.find(x => x.id === o.id); await loadOrg(); render(); toast('Vous avez rejoint ' + o.name); });
+
+/* ---------- Pages ---------- */
+const VIEWS = {};
+
+VIEWS.dash = async () => {
+  const o = S.org, ms = S.meters.filter(m => !S.fb || m.building_id == S.fb);
+  const res = await Promise.all(ms.map(async m => ({
+    m,
+    fc: await API.forecast(o.id, m.id, '24h').catch(() => []),
+    al: pro() ? await API.alerts(o.id, m.id).catch(() => []) : null,
+    co: m.tariff_id ? await API.cost(o.id, m.id).catch(() => null) : null,
+  })));
+  const agg = new Map(); let last = '';
+  res.forEach(r => r.fc.forEach(p => { const a = agg.get(p.target_ts) || { v: 0, lo: 0, hi: 0 }; a.v += p.value_kw; a.lo += p.lower_kw; a.hi += p.upper_kw; agg.set(p.target_ts, a); if (p.created_at > last) last = p.created_at; }));
+  const rows = [...agg].sort((a, b) => a[0] < b[0] ? -1 : 1).map(([ts, a]) => ({ ts, ...a }));
+  const tot = rows.reduce((a, r) => a + r.v, 0), anom = res.reduce((a, r) => a + (r.al ? r.al.length : 0), 0);
+  const costs = res.filter(r => r.co), cost = costs.reduce((a, r) => a + r.co.total_cost, 0), withFc = res.filter(r => r.fc.length).length;
+  const state = !ms.length ? ['Aucun compteur', 'mut'] : anom ? ['Attention', 'warn'] : withFc === ms.length ? ['Normal', 'ok'] : ['Prévisions incomplètes', 'warn'];
+  const K = [
+    ['activity', 'Consommation prévue (24 h)', rows.length ? n1(tot) + ' kWh' : '—', rows.length ? 'Somme des compteurs' : 'Aucune prévision calculée'],
+    ['gauge', 'Compteurs', ms.length + ' / ' + (pro() ? 50 : 1), 'Limite du plan ' + (pro() ? 'Pro' : 'Gratuit')],
+    ['triangle-alert', 'Anomalies détectées', pro() ? anom : 'Plan Pro', pro() ? 'Sur les 7 derniers jours' : 'Fonction verrouillée'],
+    ['wallet', 'Coût estimé du mois', costs.length ? n1(cost) + ' MAD' : '—', costs.length ? costs.length + ' compteur(s) avec tarif' : 'Tarif ou données manquants'],
+    ['heart-pulse', 'État du parc', bd(state[0], state[1]), withFc + ' compteur(s) avec prévision'],
+  ];
+  const byB = {}; res.forEach(r => { const b = S.buildings.find(x => x.id === r.m.building_id); const k = b ? b.name : '—'; byB[k] = (byB[k] || 0) + r.fc.reduce((a, p) => a + p.value_kw, 0); });
+  const mxB = Math.max(...Object.values(byB), 0) || 1;
+  const al = res.flatMap(r => (r.al || []).map(a => ({ ...a, m: r.m.name }))).sort((a, b) => a.ts < b.ts ? 1 : -1).slice(0, 6);
+  return `<div class="space-y-6">${head('Tableau de bord', last ? 'Dernière mise à jour des prévisions : ' + dt(last) : 'Aucune prévision calculée pour le moment.', `<select class="${I} !w-auto" onchange="S.fb=this.value;show()" aria-label="Filtrer par bâtiment">${[['', 'Tous les bâtiments'], ...S.buildings.map(b => [b.id, b.name])].map(([v, l]) => `<option value="${v}" ${String(v) === String(S.fb) ? 'selected' : ''}>${E(l)}</option>`).join('')}</select>`)}
+  <div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-5">${K.map(k => `<div class="${C} p-4"><div class="text-mut">${ic(k[0])}</div><p class="mt-3 text-2xl font-semibold">${k[2]}</p><p class="text-xs font-medium">${k[1]}</p><p class="text-xs text-mut">${k[3]}</p></div>`).join('')}</div>
+  <div class="grid gap-4 lg:grid-cols-3"><div class="${C} space-y-3 p-4 lg:col-span-2"><h3 class="font-semibold">Consommation prévue des prochaines 24 h</h3>${chart(rows, hm)}<p class="text-xs text-mut">La consommation réelle n’est pas encore exposée par l’API : seule la prévision est affichée.</p></div>
+  <div class="${C} p-4"><h3 class="mb-4 font-semibold">Répartition par bâtiment (prévue 24 h)</h3>${Object.keys(byB).length ? `<div class="space-y-4">${Object.entries(byB).map(([b, v]) => `<div><div class="mb-1 flex justify-between text-sm"><span>${E(b)}</span><span class="text-mut">${n1(v)} kWh</span></div><div class="h-2 rounded-full bg-soft"><div class="h-2 rounded-full transition-all" style="width:${v / mxB * 100}%;background:var(--cy)"></div></div></div>`).join('')}</div>` : empty('building-2', 'Aucune donnée', 'Ajoutez des compteurs.')}</div></div>
+  <div class="${C} p-4"><div class="mb-3 flex items-center justify-between"><h3 class="font-semibold">Alertes récentes</h3>${pro() ? '' : bd('Plan Pro', 'warn')}</div>${!pro() ? lock('Les alertes d’anomalie sont incluses dans le plan Pro.') : al.length ? `<div class="divide-y divide-line">${al.map(a => `<div class="flex items-start gap-3 py-3 text-sm">${ic('triangle-alert', 'mt-0.5 h-4 w-4 shrink-0')}<div><p class="font-medium">${E(a.m)} · ${dt(a.ts)}</p><p class="text-mut">${E(a.explanation)}</p></div></div>`).join('')}</div>` : empty('shield-check', 'Aucune anomalie', 'Aucune alerte récente sur votre parc.')}</div></div>`;
+};
+
+function mtbl() {
+  const q = S.q.toLowerCase(), L = S.meters.filter(m => (!q || m.name.toLowerCase().includes(q)) && (!S.fb || m.building_id == S.fb));
+  if (!L.length) return empty('search-x', 'Aucun compteur', S.meters.length ? 'Modifiez la recherche ou le filtre.' : 'Ajoutez votre premier compteur.');
+  return `<div class="overflow-x-auto"><table class="w-full text-sm">${th('Compteur', 'Bâtiment', 'Tarif', '>Actions')}<tbody>${L.map(m => { const b = S.buildings.find(x => x.id === m.building_id), t = S.tariffs.find(x => x.id === m.tariff_id); return `<tr class="border-t border-line transition hover:bg-soft"><td class="px-4 py-3"><button class="font-medium hover:text-pri" onclick="openDet(${m.id})">${E(m.name)}</button></td><td class="px-4 py-3 text-mut">${b ? E(b.name) : '—'}</td><td class="px-4 py-3">${t ? `${E(t.name)} <span class="text-xs text-mut">${t.price_peak} / ${t.price_offpeak} MAD</span>` : bd('Aucun', 'warn')}</td><td class="px-4 py-3"><div class="flex justify-end gap-1"><button class="${G} !px-2" onclick="openDet(${m.id})" aria-label="Détails">${ic('eye')}</button>${ed() ? `<button class="${G} !px-2" onclick="meterForm(${m.id})" aria-label="Modifier">${ic('pencil')}</button><button class="${G} !px-2" style="color:var(--bad)" onclick="delMeter(${m.id})" aria-label="Supprimer">${ic('trash-2')}</button>` : ''}</div></td></tr>`; }).join('')}</tbody></table></div>`;
+}
+VIEWS.meters = async () => `<div class="space-y-4">${head('Compteurs', `${S.meters.length} compteur(s) · plan ${pro() ? 'Pro (50 maximum)' : 'Gratuit (1 maximum)'}`, ed() ? `<div class="flex gap-2"><button class="${G}" onclick="tariffForm()">${ic('receipt')} Nouveau tarif</button><button class="${B}" onclick="meterForm(0)">${ic('plus')} Ajouter un compteur</button></div>` : `<span class="flex items-center gap-1 text-sm text-mut">${ic('lock')} Lecture seule</span>`)}
+  <div class="${C}"><div class="flex flex-col gap-2 p-4 sm:flex-row"><div class="relative flex-1">${ic('search', 'absolute left-3 top-2.5 h-4 w-4 text-mut')}<input class="${I} pl-9" placeholder="Rechercher un compteur" value="${E(S.q)}" oninput="S.q=this.value;$('#list').innerHTML=mtbl();lucide.createIcons()" aria-label="Rechercher"></div><select class="${I} sm:!w-56" onchange="S.fb=this.value;$('#list').innerHTML=mtbl();lucide.createIcons()" aria-label="Filtrer par bâtiment">${[['', 'Tous les bâtiments'], ...S.buildings.map(b => [b.id, b.name])].map(([v, l]) => `<option value="${v}" ${String(v) === String(S.fb) ? 'selected' : ''}>${E(l)}</option>`).join('')}</select></div><div id="list">${mtbl()}</div></div>
+  <p class="text-xs text-mut">La puissance instantanée et l’état de connexion ne sont pas exposés par l’API actuelle.</p></div>`;
+function meterForm(id) {
+  const m = S.meters.find(x => x.id === id) || {};
+  form(id ? 'Modifier le compteur' : 'Ajouter un compteur', [
+    { k: 'name', l: 'Nom', v: m.name, ph: 'Compteur général' },
+    { k: 'building_id', l: 'Bâtiment', v: m.building_id, opts: S.buildings.map(b => [b.id, b.name]) },
+    { k: 'tariff_id', l: 'Tarif', v: m.tariff_id, opts: [['', 'Aucun tarif'], ...S.tariffs.map(t => [t.id, t.name])] }],
+    'Enregistrer', async v => {
+      if (v.name.length < 2) throw new Error('Nom trop court (2 caractères minimum).');
+      if (!v.building_id) throw new Error('Créez d’abord un bâtiment (menu Bâtiments).');
+      await API.saveMeter(S.org.id, id, { name: v.name, building_id: +v.building_id, tariff_id: v.tariff_id ? +v.tariff_id : null });
+      await reload(id ? 'Compteur modifié' : 'Compteur ajouté');
+    });
+}
+const delMeter = id => confirmM('Supprimer ce compteur ?', 'Cette action est définitive.', `async()=>{try{await API.delMeter(S.org.id,${id});closeM();await reload('Compteur supprimé')}catch(e){closeM();toast(e.message,1)}}`);
+function tariffForm() {
+  const t = x => x.length === 5 ? x + ':00' : x;
+  form('Nouveau tarif', [{ k: 'name', l: 'Nom', ph: 'Tarif standard' }, { k: 'price_peak', l: 'Prix heures pleines (MAD/kWh)', t: 'number', v: '1.5' }, { k: 'price_offpeak', l: 'Prix heures creuses (MAD/kWh)', t: 'number', v: '0.9' }, { k: 'peak_start', l: 'Début des heures pleines', t: 'time', v: '06:00' }, { k: 'peak_end', l: 'Fin des heures pleines', t: 'time', v: '22:00' }], 'Créer', async v => {
+    if (v.name.length < 2) throw new Error('Nom trop court.');
+    if (!(+v.price_peak >= 0) || !(+v.price_offpeak >= 0) || v.price_peak === '' || v.price_offpeak === '') throw new Error('Les prix doivent être positifs ou nuls.');
+    if (!v.peak_start || !v.peak_end || v.peak_start >= v.peak_end) throw new Error('Le début doit précéder la fin des heures pleines.');
+    await API.newTariff(S.org.id, { name: v.name, price_peak: +v.price_peak, price_offpeak: +v.price_offpeak, peak_start: t(v.peak_start), peak_end: t(v.peak_end) });
+    await reload('Tarif créé');
   });
 }
-$('#bImport').onclick = guard(async () => {
-  const f = $('#csv').files[0]; if (!f) throw new Error('Choisissez un fichier CSV');
-  say('Import en cours, patientez…', true);
-  const fd = new FormData(); fd.append('file', f);
-  const r = await api(`${base()}/import`, { method: 'POST', body: fd });
-  await api(`${base()}/../../../../..`.replace(/.*/, '/organizations/' + org.id + '/meters/' + meter.id)).catch(() => {});
-  say(`Import terminé : ${r.inserted} mesures, ${r.gaps_count} trous. Lancez l'agrégation (nuit) ou voyez ci-dessous.`, true);
-});
-$('#bTariff').onclick = guard(async () => {
-  const t = await post(`/organizations/${org.id}/tariffs`, { name: 'Tarif standard', price_peak: 1.5, price_offpeak: 0.9, peak_start: '06:00:00', peak_end: '22:00:00' });
-  const m = await api(base());
-  await api(base(), { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: m.name, building_id: m.building_id, tariff_id: t.id }) });
-  say('Tarif associé', true); await showCost();
-});
-$('#bAgg').onclick = guard(async () => {
-  say('Agrégation en cours…', true);
-  const r = await api(`${base()}/aggregate`, { method: 'POST' });
-  say(`Agrégation terminée : ${r.hourly_rows} heures, ${r.daily_rows} jours.`, true);
-});
-show(); if (token) guard(loadOrgs)();
+
+VIEWS.buildings = async () => `<div class="space-y-4">${head('Bâtiments', `${S.buildings.length} bâtiment(s) dans l’organisation.`, ed() ? `<button class="${B}" onclick="buildingForm(0)">${ic('plus')} Ajouter un bâtiment</button>` : '')}
+  <div class="${C} overflow-x-auto">${S.buildings.length ? `<table class="w-full text-sm">${th('Bâtiment', 'Adresse', 'Compteurs', '>Actions')}<tbody>${S.buildings.map(b => `<tr class="border-t border-line transition hover:bg-soft"><td class="px-4 py-3 font-medium">${E(b.name)}</td><td class="px-4 py-3 text-mut">${E(b.address || '—')}</td><td class="px-4 py-3">${S.meters.filter(m => m.building_id === b.id).length}</td><td class="px-4 py-3"><div class="flex justify-end gap-1"><button class="${G} !px-2" onclick="buildingInfo(${b.id})" aria-label="Détails">${ic('eye')}</button>${ed() ? `<button class="${G} !px-2" onclick="buildingForm(${b.id})" aria-label="Modifier">${ic('pencil')}</button><button class="${G} !px-2" style="color:var(--bad)" onclick="delBuilding(${b.id})" aria-label="Supprimer">${ic('trash-2')}</button>` : ''}</div></td></tr>`).join('')}</tbody></table>` : empty('building-2', 'Aucun bâtiment', 'Ajoutez un bâtiment avant de créer des compteurs.')}</div></div>`;
+function buildingForm(id) {
+  const b = S.buildings.find(x => x.id === id) || {};
+  form(id ? 'Modifier le bâtiment' : 'Ajouter un bâtiment', [{ k: 'name', l: 'Nom', v: b.name }, { k: 'address', l: 'Adresse', v: b.address }], 'Enregistrer', async v => {
+    if (v.name.length < 2) throw new Error('Nom trop court (2 caractères minimum).');
+    await API.saveBuilding(S.org.id, id, { name: v.name, address: v.address || null }); await reload(id ? 'Bâtiment modifié' : 'Bâtiment ajouté');
+  });
+}
+const buildingInfo = id => { const b = S.buildings.find(x => x.id === id), L = S.meters.filter(m => m.building_id === id); openM(`<h3 class="text-lg font-semibold">${E(b.name)}</h3><p class="text-sm text-mut">${E(b.address || 'Adresse non renseignée')}</p><h4 class="mb-2 mt-4 text-sm font-medium">Compteurs associés</h4>${L.length ? `<ul class="divide-y divide-line text-sm">${L.map(m => `<li class="py-2"><button class="hover:text-pri" onclick="closeM();openDet(${m.id})">${E(m.name)}</button></li>`).join('')}</ul>` : '<p class="text-sm text-mut">Aucun compteur.</p>'}<div class="mt-5 flex justify-end"><button class="${G}" onclick="closeM()">Fermer</button></div>`); };
+const delBuilding = id => confirmM('Supprimer ce bâtiment ?', 'Impossible tant qu’il contient des compteurs.', `async()=>{try{await API.delBuilding(S.org.id,${id});closeM();await reload('Bâtiment supprimé')}catch(e){closeM();toast(e.message,1)}}`);
+
+VIEWS.members = async () => {
+  const L = await API.members(S.org.id), inv = ed();
+  return `<div class="space-y-4">${head('Membres', `Votre rôle : ${bd(RL[S.org.role], 'pri')} · ${S.orgs.length} organisation(s)`, inv ? `<button class="${B}" onclick="inviteForm()">${ic('user-plus')} Inviter un membre</button>` : '')}
+  <div class="${C} overflow-x-auto"><table class="w-full text-sm">${th('Membre', 'Rôle', '>Actions')}<tbody>${L.map(u => `<tr class="border-t border-line transition hover:bg-soft"><td class="px-4 py-3 font-medium">${E(u.email)}${u.user_id === S.user.id ? ' <span class="text-xs text-mut">(vous)</span>' : ''}</td><td class="px-4 py-3">${own() && u.role !== 'owner' ? `<select class="${I} !w-auto" onchange="chRole(${u.user_id},this.value)" aria-label="Rôle">${['admin', 'member'].map(r => `<option value="${r}" ${r === u.role ? 'selected' : ''}>${RL[r]}</option>`).join('')}</select>` : bd(RL[u.role], u.role === 'member' ? 'mut' : 'pri')}</td><td class="px-4 py-3 text-right">${inv && u.role !== 'owner' ? `<button class="${G} !px-2" style="color:var(--bad)" onclick="rmMember(${u.user_id})" aria-label="Retirer">${ic('trash-2')}</button>` : ''}</td></tr>`).join('')}</tbody></table></div></div>`;
+};
+const chRole = async (u, r) => { try { await API.setRole(S.org.id, u, r); toast('Rôle modifié'); } catch (e) { toast(e.message, 1); } show(); };
+const rmMember = u => confirmM('Retirer ce membre ?', 'Il perdra l’accès à l’organisation.', `async()=>{try{await API.rmMember(S.org.id,${u});closeM();toast('Membre retiré');show()}catch(e){closeM();toast(e.message,1)}}`);
+function inviteForm() {
+  form('Inviter un membre', [{ k: 'email', l: 'E-mail', t: 'email', ph: 'collegue@entreprise.ma' }, { k: 'role', l: 'Rôle', v: 'member', opts: own() ? [['member', 'Membre'], ['admin', 'Administrateur']] : [['member', 'Membre']] }], 'Envoyer', async v => {
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v.email)) throw new Error('Adresse e-mail invalide.');
+    const r = await API.invite(S.org.id, v.email, v.role);
+    setTimeout(() => { openM(`<h3 class="text-lg font-semibold">Invitation créée</h3><p class="mt-2 text-sm text-mut">L’envoi d’e-mail est simulé. Transmettez ce jeton à ${E(v.email)} (valable 7 jours) :</p><code class="mt-3 block break-all rounded-lg bg-soft p-3 text-xs">${E(r.token)}</code><div class="mt-5 flex justify-end gap-2"><button class="${G}" onclick="navigator.clipboard.writeText('${E(r.token)}');toast('Jeton copié')">Copier</button><button class="${B}" onclick="closeM();show()">Fermer</button></div>`); }, 0);
+  });
+}
+
+VIEWS.plans = async () => {
+  const P = [['free', 'Gratuit', ['1 compteur', 'Prévision à 24 heures'], ['Pas de prévision à 7 jours', 'Pas d’alertes d’anomalie', 'Pas de rapport mensuel']], ['pro', 'Pro', ['Jusqu’à 50 compteurs', 'Prévision à 24 heures', 'Prévision à 7 jours', 'Détection des anomalies', 'Rapports mensuels'], []]];
+  const max = pro() ? 50 : 1;
+  return `<div class="space-y-6">${head('Abonnement', 'Le changement de plan est une simulation : aucun paiement réel.')}
+  <div class="${C} p-4"><div class="flex justify-between text-sm"><span>Compteurs utilisés</span><span class="text-mut">${S.meters.length} / ${max}</span></div><div class="mt-2 h-2 rounded-full bg-soft"><div class="h-2 rounded-full bg-pri" style="width:${Math.min(100, S.meters.length / max * 100)}%"></div></div></div>
+  <div class="grid gap-4 md:grid-cols-2">${P.map(([k, l, yes, no]) => `<div class="${C} p-5 ${S.org.plan === k ? 'ring-2 ring-pri' : ''}"><div class="flex items-center justify-between"><h3 class="text-lg font-semibold">${l}</h3>${S.org.plan === k ? bd('Plan actuel', 'ok') : ''}</div><ul class="mt-4 space-y-2 text-sm">${yes.map(t => `<li class="flex gap-2">${ic('check', 'h-4 w-4 shrink-0')}<span>${t}</span></li>`).join('')}${no.map(t => `<li class="flex gap-2 text-mut">${ic('x', 'h-4 w-4 shrink-0')}<span>${t}</span></li>`).join('')}</ul>${S.org.plan !== k ? `<button class="${B} mt-5 w-full" ${own() ? '' : 'disabled'} onclick="setPlan('${k}')">Passer au plan ${l}</button>${own() ? '' : '<p class="mt-2 text-xs text-mut">Réservé au propriétaire.</p>'}` : ''}</div>`).join('')}</div></div>`;
+};
+async function setPlan(p) { try { await API.setPlan(S.org.id, p); await reload('Plan modifié (simulation)'); } catch (e) { toast(e.message, 1); } }
+
+/* ---------- Fiche compteur ---------- */
+const TAB = {
+  fc: async m => {
+    const o = S.org.id, h = S.hz;
+    const sw = `<div class="flex gap-1">${[['24h', '24 heures'], ['7d', '7 jours']].map(([k, l]) => `<button class="${S.hz === k ? B : G}" onclick="S.hz='${k}';show()">${l}${k === '7d' && !pro() ? ' ' + ic('lock', 'h-3 w-3') : ''}</button>`).join('')}</div>`;
+    if (h === '7d' && !pro()) return card(sw + lock('La prévision à 7 jours est réservée au plan Pro.'));
+    let rows; try { rows = (await API.forecast(o, m.id, h)).map(r => ({ ts: r.target_ts, v: r.value_kw, lo: r.lower_kw, hi: r.upper_kw, at: r.created_at })); } catch (e) { return card(sw + errBox(e)); }
+    const f = h === '24h' ? hm : dd;
+    return `<div class="${C} space-y-4 p-4"><div class="flex flex-wrap items-center justify-between gap-2">${sw}${ed() ? `<button class="${B}" onclick="recalc()">${ic('refresh-cw')} Recalculer la prévision</button>` : ''}</div>${rows.length ? `<p class="text-xs text-mut">Générée le ${dt(rows[0].at)} · unité : kW</p>` : ''}${chart(rows, f)}${rows.length ? `<div class="max-h-72 overflow-auto rounded-lg border border-line"><table class="w-full text-sm">${th(h === '24h' ? 'Heure' : 'Jour', '>Prévu (kW)', '>Minimum', '>Maximum')}<tbody>${rows.map(r => `<tr class="border-t border-line"><td class="px-4 py-2">${f(r.ts)}</td><td class="px-4 py-2 text-right font-medium">${n1(r.v)}</td><td class="px-4 py-2 text-right text-mut">${n1(r.lo)}</td><td class="px-4 py-2 text-right text-mut">${n1(r.hi)}</td></tr>`).join('')}</tbody></table></div>` : ''}</div>`;
+  },
+  al: async m => {
+    if (!pro()) return card(lock('La détection d’anomalies est réservée au plan Pro.'));
+    let a; try { a = await API.alerts(S.org.id, m.id); } catch (e) { return card(errBox(e)); }
+    if (!a.length) return card(empty('shield-check', 'Aucune anomalie', 'La consommation suit la prévision sur les 7 derniers jours.'));
+    const sev = x => { const r = Math.abs(x.residual_kw) / Math.max(x.expected_kw, .01); return r >= .5 ? ['Critique', 'bad'] : r >= .25 ? ['Élevée', 'warn'] : ['Modérée', 'mut']; };
+    return `<div class="${C} overflow-x-auto"><table class="w-full text-sm">${th('Gravité', 'Date', '>Réel', '>Prévu', '>Écart', 'Explication')}<tbody>${a.map(x => { const s = sev(x); return `<tr class="border-t border-line transition hover:bg-soft"><td class="px-4 py-3">${bd(s[0], s[1])}</td><td class="px-4 py-3">${dt(x.ts)}</td><td class="px-4 py-3 text-right">${n1(x.actual_kw)} kW</td><td class="px-4 py-3 text-right">${n1(x.expected_kw)} kW</td><td class="px-4 py-3 text-right font-medium" style="color:var(--${s[1]})">${x.residual_kw > 0 ? '+' : ''}${n1(x.residual_kw)} kW</td><td class="px-4 py-3">${E(x.explanation)}</td></tr>`; }).join('')}</tbody></table><p class="border-t border-line p-3 text-xs text-mut">La gravité est calculée par l’interface à partir de l’écart relatif (50 % et plus : critique, 25 % et plus : élevée).</p></div>`;
+  },
+  co: async (m, t) => {
+    if (!t) return card(empty('wallet', 'Aucun tarif associé', 'Associez un tarif à ce compteur (bouton Modifier dans la liste).'));
+    let c; try { c = await API.cost(S.org.id, m.id); } catch (e) { return card(empty('info', 'Estimation indisponible', E(e.message))); }
+    const pp = c.total_cost ? c.cost_peak / c.total_cost * 100 : 0, pm = c.kwh_total ? c.measured_kwh / c.kwh_total * 100 : 0;
+    const bar = (a, b, la, lb) => `<div class="h-3 overflow-hidden rounded-full bg-soft"><div class="h-3 float-left" style="width:${a}%;background:var(--pri)"></div><div class="h-3 float-left" style="width:${100 - a}%;background:var(--cy)"></div></div><div class="mt-1 flex justify-between text-xs text-mut"><span>${la}</span><span>${lb}</span></div>`;
+    return `<div class="space-y-4"><div class="grid gap-4 sm:grid-cols-3">${[['Coût total estimé (' + c.month + ')', n1(c.total_cost) + ' MAD', ''], ['Heures pleines', n1(c.cost_peak) + ' MAD', n1(c.kwh_peak) + ' kWh à ' + t.price_peak + ' MAD/kWh'], ['Heures creuses', n1(c.cost_offpeak) + ' MAD', n1(c.kwh_offpeak) + ' kWh à ' + t.price_offpeak + ' MAD/kWh']].map(x => `<div class="${C} p-4"><p class="text-xs text-mut">${x[0]}</p><p class="mt-1 text-2xl font-semibold">${x[1]}</p><p class="text-xs text-mut">${x[2]}</p></div>`).join('')}</div>
+    <div class="${C} space-y-5 p-4"><div><h3 class="mb-2 text-sm font-semibold">Répartition du coût</h3>${bar(pp, 0, 'Heures pleines ' + n1(pp) + ' %', 'Heures creuses ' + n1(100 - pp) + ' %')}</div><div><h3 class="mb-2 text-sm font-semibold">Part réelle et part estimée</h3>${bar(pm, 0, 'Mesuré : ' + n1(c.measured_kwh) + ' kWh', 'Estimé : ' + n1(c.estimated_kwh) + ' kWh (' + c.estimated_hours + ' h)')}</div></div>
+    <div class="${C} p-4 text-sm text-mut"><h3 class="mb-2 font-semibold text-ink">Hypothèses et limites</h3><ul class="list-disc space-y-1 pl-5"><li>Le mois est celui de la dernière mesure (${dt(c.last_measure)}).</li><li>Les ${c.remaining_hours} heures restantes sont estimées avec la moyenne par jour de semaine et par heure, calculée sur l’historique.</li><li>Les heures passées sans mesure sont estimées de la même façon et comptées dans la part estimée.</li><li>Heures pleines : ${E(t.peak_start)} à ${E(t.peak_end)} (heure UTC).</li><li>Au moins deux semaines de données valides sont nécessaires.</li></ul></div></div>`;
+  },
+  imp: async () => ed() ? `<div class="${C} space-y-4 p-4"><div class="grid place-items-center gap-2 rounded-xl border-2 border-dashed border-line p-10 text-center transition" ondragover="event.preventDefault();this.style.borderColor='var(--pri)'" ondragleave="this.style.borderColor=''" ondrop="event.preventDefault();this.style.borderColor='';doImport(event.dataTransfer.files[0])">${ic('upload', 'h-10 w-10 text-mut')}<p class="font-medium">Glissez un fichier CSV ici</p><p class="text-sm text-mut">Colonnes attendues : <code>ts,value_kw</code> · 100 Mo maximum</p><label class="${G} cursor-pointer">Choisir un fichier<input type="file" accept=".csv,text/csv" class="hidden" onchange="doImport(this.files[0])"></label></div><div id="imp_res" aria-live="polite"></div><p class="text-xs text-mut">Les mesures manquantes ne sont jamais remplacées : elles apparaissent comme des trous dans le rapport.</p></div>` : card(lock('L’import est réservé aux propriétaires et aux administrateurs.', 0)),
+};
+VIEWS.det = async () => {
+  const m = S.meters.find(x => x.id === S.meter); if (!m) { S.page = 'meters'; return VIEWS.meters(); }
+  const b = S.buildings.find(x => x.id === m.building_id), t = S.tariffs.find(x => x.id === m.tariff_id);
+  const T = [['fc', 'Prévisions', 'trending-up'], ['al', 'Anomalies', 'triangle-alert'], ['co', 'Coût du mois', 'wallet'], ['imp', 'Import CSV', 'upload']];
+  const body = await TAB[S.tab](m, t);
+  return `<nav class="mb-3 text-sm text-mut"><button class="hover:text-pri" onclick="go('meters')">Compteurs</button> / <span class="text-ink">${E(m.name)}</span></nav><div class="mb-4"><h2 class="text-xl font-semibold">${E(m.name)}</h2><p class="text-sm text-mut">${b ? E(b.name) : '—'} · Tarif ${t ? E(t.name) : 'non associé'}</p></div>
+  <div class="mb-4 flex gap-1 overflow-x-auto border-b border-line">${T.map(([k, l, i]) => `<button class="-mb-px flex shrink-0 items-center gap-2 border-b-2 px-4 py-2 text-sm font-medium transition ${S.tab === k ? 'border-pri text-pri' : 'border-transparent text-mut hover:text-ink'}" onclick="S.tab='${k}';show()">${ic(i)} ${l}</button>`).join('')}</div>${body}`;
+};
+async function recalc() { toast('Calcul en cours…'); try { await API.runForecast(S.org.id, S.meter, S.hz); toast('Prévision recalculée'); show(); } catch (e) { toast(e.message, 1); } }
+async function agg() { try { const r = await API.aggregate(S.org.id, S.meter); toast(`Agrégation terminée : ${r.hourly_rows} heures, ${r.daily_rows} jours`); } catch (e) { toast(e.message, 1); } }
+async function doImport(f) {
+  const r = $('#imp_res'); if (!f) return;
+  const msg = t => `<p class="rounded-lg p-3 text-sm" style="color:var(--bad);background:color-mix(in srgb,var(--bad) 12%,transparent)">${E(t)}</p>`;
+  if (!/\.csv$/i.test(f.name)) { r.innerHTML = msg('Format invalide : sélectionnez un fichier .csv.'); return; }
+  if (f.size > 100 * 1048576) { r.innerHTML = msg('Fichier trop volumineux (100 Mo maximum).'); return; }
+  r.innerHTML = `<p class="mb-2 text-sm">Import de « ${E(f.name)} » en cours…</p><div class="h-2 overflow-hidden rounded-full bg-soft"><div class="h-2 w-1/3 animate-pulse rounded-full bg-pri"></div></div>`;
+  try {
+    const d = await API.importCsv(S.org.id, S.meter, f);
+    const L = { inserted: 'Mesures importées', gaps_count: 'Trous détectés', longest_gap_minutes: 'Plus long trou (minutes)' };
+    r.innerHTML = `<div class="rounded-lg border border-line p-4"><p class="mb-3 font-medium" style="color:var(--ok)">Import terminé</p><dl class="grid gap-2 sm:grid-cols-2">${Object.entries(d).map(([k, v]) => `<div class="flex justify-between gap-3 rounded-lg bg-soft px-3 py-2 text-sm"><dt class="text-mut">${L[k] || E(k)}</dt><dd class="font-medium">${E(typeof v === 'object' ? JSON.stringify(v) : v)}</dd></div>`).join('')}</dl><button class="${B} mt-3" onclick="agg()">${ic('layers')} Agréger les données</button></div>`; lucide.createIcons();
+  } catch (e) { r.innerHTML = msg(e.message); }
+}
+
+/* ---------- Démarrage ---------- */
+API.onAuthLost = () => { Object.assign(S, { user: null, org: null, orgs: [] }); render(); toast('Session expirée : reconnectez-vous.', 1); };
+(async () => {
+  if (API.tk) { try { S.user = await API.me(); await loadOrgs(); } catch { API.setToken(null); S.user = null; } }
+  render();
+})();
 
 </script>
 </body>
