@@ -17,6 +17,7 @@ tailwind.config={theme:{extend:{fontFamily:{sans:['Inter','system-ui','sans-seri
 html{height:100%;scroll-padding-top:env(safe-area-inset-top,0px)}
 body{background:var(--bg);color:var(--ink);font-family:Inter,system-ui,sans-serif;min-height:100%}
 body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);background:var(--card);z-index:25}
+@media print{aside,header,#modal,#toast,button{display:none!important}.lg\:pl-64{padding-left:0!important}}
 </style>
 </head>
 <body>
@@ -83,6 +84,7 @@ Object.assign(API, {
   forecast: (o, m, h) => http(`${M(o, m)}/forecast?horizon=${h}`),
   alerts: (o, m) => http(M(o, m) + '/alerts'),
   cost: (o, m) => http(M(o, m) + '/cost'),
+  report: (o, month) => http(O(o) + '/report' + (month ? '?month=' + month : '')),
 });
 
 /* Interface WattPredict : toutes les données viennent de l’API (voir api.js). */
@@ -95,8 +97,8 @@ const G = 'inline-flex items-center justify-center gap-2 rounded-lg border borde
 const ic = (n, c = 'h-4 w-4') => `<i data-lucide="${n}" class="${c}"></i>`;
 const bd = (t, tone = 'mut') => `<span class="inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium" style="--c:var(--${tone});background:color-mix(in srgb,var(--c) 14%,transparent);color:var(--c)">${t}</span>`;
 const RL = { owner: 'Propriétaire', admin: 'Administrateur', member: 'Membre' };
-const NAV = [['dash', 'Tableau de bord', 'layout-dashboard'], ['meters', 'Compteurs', 'gauge'], ['buildings', 'Bâtiments', 'building-2'], ['members', 'Membres', 'users'], ['plans', 'Abonnement', 'credit-card']];
-const S = { user: null, orgs: [], org: null, meters: [], buildings: [], tariffs: [], page: 'dash', meter: null, tab: 'fc', hz: '24h', fb: '', q: '', reg: false, menu: false };
+const NAV = [['dash', 'Tableau de bord', 'layout-dashboard'], ['meters', 'Compteurs', 'gauge'], ['buildings', 'Bâtiments', 'building-2'], ['members', 'Membres', 'users'], ['reports', 'Rapports', 'file-text'], ['plans', 'Abonnement', 'credit-card']];
+const S = { user: null, orgs: [], org: null, meters: [], buildings: [], tariffs: [], page: 'dash', meter: null, tab: 'fc', hz: '24h', fb: '', q: '', month: '', rep: null, reg: false, menu: false };
 const ed = () => S.org && S.org.role !== 'member', own = () => S.org && S.org.role === 'owner', pro = () => S.org && S.org.plan === 'pro';
 const n1 = v => Number(v).toLocaleString('fr-FR', { maximumFractionDigits: 1 });
 const hm = s => new Date(s).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
@@ -302,7 +304,7 @@ VIEWS.plans = async () => {
   const max = pro() ? 50 : 1;
   return `<div class="space-y-6">${head('Abonnement', 'Le changement de plan est une simulation : aucun paiement réel.')}
   <div class="${C} p-4"><div class="flex justify-between text-sm"><span>Compteurs utilisés</span><span class="text-mut">${S.meters.length} / ${max}</span></div><div class="mt-2 h-2 rounded-full bg-soft"><div class="h-2 rounded-full bg-pri" style="width:${Math.min(100, S.meters.length / max * 100)}%"></div></div></div>
-  <div class="grid gap-4 md:grid-cols-2">${P.map(([k, l, yes, no]) => `<div class="${C} p-5 ${S.org.plan === k ? 'ring-2 ring-pri' : ''}"><div class="flex items-center justify-between"><h3 class="text-lg font-semibold">${l}</h3>${S.org.plan === k ? bd('Plan actuel', 'ok') : ''}</div><ul class="mt-4 space-y-2 text-sm">${yes.map(t => `<li class="flex gap-2">${ic('check', 'h-4 w-4 shrink-0')}<span>${t}</span></li>`).join('')}${no.map(t => `<li class="flex gap-2 text-mut">${ic('x', 'h-4 w-4 shrink-0')}<span>${t}</span></li>`).join('')}</ul>${S.org.plan !== k ? `<button class="${B} mt-5 w-full" ${own() ? '' : 'disabled'} onclick="setPlan('${k}')">Passer au plan ${l}</button>${own() ? '' : '<p class="mt-2 text-xs text-mut">Réservé au propriétaire.</p>'}` : ''}</div>`).join('')}</div></div>`;
+  ${pm()}<div class="grid gap-4 md:grid-cols-2">${P.map(([k, l, yes, no]) => `<div class="${C} p-5 ${S.org.plan === k ? 'ring-2 ring-pri' : ''}"><div class="flex items-center justify-between"><h3 class="text-lg font-semibold">${l}</h3>${S.org.plan === k ? bd('Plan actuel', 'ok') : ''}</div><ul class="mt-4 space-y-2 text-sm">${yes.map(t => `<li class="flex gap-2">${ic('check', 'h-4 w-4 shrink-0')}<span>${t}</span></li>`).join('')}${no.map(t => `<li class="flex gap-2 text-mut">${ic('x', 'h-4 w-4 shrink-0')}<span>${t}</span></li>`).join('')}</ul>${S.org.plan !== k ? `<button class="${B} mt-5 w-full" ${own() ? '' : 'disabled'} onclick="${k === 'pro' ? 'checkout()' : 'downgrade()'}">Passer au plan ${l}</button>${own() ? '' : '<p class="mt-2 text-xs text-mut">Réservé au propriétaire.</p>'}` : ''}</div>`).join('')}</div></div>`;
 };
 async function setPlan(p) { try { await API.setPlan(S.org.id, p); await reload('Plan modifié (simulation)'); } catch (e) { toast(e.message, 1); } }
 
@@ -356,6 +358,57 @@ async function doImport(f) {
     r.innerHTML = `<div class="rounded-lg border border-line p-4"><p class="mb-3 font-medium" style="color:var(--ok)">Import terminé</p><dl class="grid gap-2 sm:grid-cols-2">${Object.entries(d).map(([k, v]) => `<div class="flex justify-between gap-3 rounded-lg bg-soft px-3 py-2 text-sm"><dt class="text-mut">${L[k] || E(k)}</dt><dd class="font-medium">${E(typeof v === 'object' ? JSON.stringify(v) : v)}</dd></div>`).join('')}</dl><button class="${B} mt-3" onclick="agg()">${ic('layers')} Agréger les données</button></div>`; lucide.createIcons();
   } catch (e) { r.innerHTML = msg(e.message); }
 }
+
+/* ---------- Rapports mensuels (plan Pro) ---------- */
+VIEWS.reports = async () => {
+  const mi = `<input type="month" class="${I} !w-auto" value="${E(S.month || '')}" onchange="S.month=this.value;show()" aria-label="Mois du rapport">`;
+  const wrap = (x, h = '') => `<div class="space-y-6">${head('Rapports mensuels', 'Consommation, coût et anomalies par compteur.', h)}${x}</div>`;
+  if (!pro()) return wrap(card(lock('Les rapports mensuels sont réservés au plan Pro.')));
+  let r; try { r = await API.report(S.org.id, S.month || ''); } catch (e) { S.rep = null; return wrap(card(empty('file-text', e.status === 400 ? 'Rapport indisponible' : 'Une erreur est survenue', E(e.message))), mi); }
+  S.rep = r; S.month = r.month;
+  const t = r.totals, v = x => x == null ? '—' : n1(x);
+  const K = [['Énergie mesurée', v(t.kwh_measured) + ' kWh'], ['Coût des heures mesurées', t.cost == null ? '—' : n1(t.cost) + ' MAD'], ['Anomalies du mois', t.anomalies], ['Compteurs sans tarif', t.meters_without_tariff]];
+  return wrap(`<div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">${K.map(k => `<div class="${C} p-4"><p class="text-xs text-mut">${k[0]}</p><p class="mt-1 text-2xl font-semibold">${k[1]}</p></div>`).join('')}</div>
+  <div class="${C} overflow-x-auto"><table class="w-full text-sm">${th('Compteur', '>kWh mesurés', '>Heures pleines', '>Heures creuses', '>Coût (MAD)', '>Heures avec données', '>Heures manquantes', '>Couverture', '>Anomalies')}<tbody>${r.meters.length ? r.meters.map(m => `<tr class="border-t border-line transition hover:bg-soft"><td class="px-4 py-3 font-medium">${E(m.meter_name)}</td><td class="px-4 py-3 text-right">${v(m.kwh_measured)}</td><td class="px-4 py-3 text-right">${v(m.kwh_peak)}</td><td class="px-4 py-3 text-right">${v(m.kwh_offpeak)}</td><td class="px-4 py-3 text-right">${v(m.cost)}</td><td class="px-4 py-3 text-right">${m.hours_with_data}</td><td class="px-4 py-3 text-right">${m.missing_hours}</td><td class="px-4 py-3 text-right">${n1(m.coverage * 100)} %</td><td class="px-4 py-3 text-right">${m.anomalies}</td></tr>`).join('') : `<tr><td colspan="9">${empty('gauge', 'Aucun compteur', 'Ajoutez des compteurs.')}</td></tr>`}</tbody></table></div>
+  <p class="text-xs text-mut">${E(r.note)}</p>`, `<div class="flex flex-wrap gap-2">${mi}<button class="${G}" onclick="exportReport()">${ic('download')} Exporter en CSV</button><button class="${G}" onclick="print()">${ic('printer')} Imprimer</button></div>`);
+};
+function exportReport() {
+  const r = S.rep; if (!r) return;
+  const h = ['compteur', 'kwh_mesures', 'kwh_pleines', 'kwh_creuses', 'cout_mad', 'heures_avec_donnees', 'heures_manquantes', 'couverture', 'anomalies'];
+  const L = r.meters.map(m => [m.meter_name, m.kwh_measured, m.kwh_peak ?? '', m.kwh_offpeak ?? '', m.cost ?? '', m.hours_with_data, m.missing_hours, m.coverage, m.anomalies]);
+  const csv = [h, ...L].map(l => l.map(x => `"${String(x).replace(/"/g, '""')}"`).join(';')).join('\n');
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['\ufeff' + csv], { type: 'text/csv;charset=utf-8' })); a.download = `rapport-${r.month}.csv`; a.click(); URL.revokeObjectURL(a.href);
+}
+
+/* ---------- Paiement simulé : seules les cartes de test sont acceptées ---------- */
+const TEST_CARDS = { '4242424242424242': 'ok', '4000000000000002': 'refusée' };
+const luhn = n => { let s = 0, d = false; for (let i = n.length - 1; i >= 0; i--) { let x = +n[i]; if (d) { x *= 2; if (x > 9) x -= 9; } s += x; d = !d; } return s % 10 === 0; };
+const pm = () => { const c = JSON.parse(sessionStorage.getItem('wp_card') || 'null'); return pro() && c ? `<div class="${C} flex flex-wrap items-center justify-between gap-2 p-4 text-sm"><span class="flex items-center gap-2">${ic('credit-card')} Moyen de paiement : ${c.brand} •••• ${c.last4}</span>${bd('Carte de test', 'warn')}</div>` : ''; };
+function checkout() {
+  const f = (id, l, ph, x = '') => `<div><label class="mb-1 block text-sm font-medium" for="${id}">${l}</label><input id="${id}" class="${I}" placeholder="${ph}" autocomplete="off" ${x}></div>`;
+  openM(`<h3 class="text-lg font-semibold">Passer au plan Pro</h3><p class="mt-3 rounded-lg p-3 text-xs" style="background:color-mix(in srgb,var(--warn) 14%,transparent);color:var(--warn)">Mode démonstration : aucun paiement réel et aucun montant débité. N’entrez jamais une vraie carte bancaire. Carte de test : 4242 4242 4242 4242, date future, CVC au choix.</p>
+  <form id="pf" class="mt-4 space-y-3" novalidate autocomplete="off">${f('pf_name', 'Titulaire de la carte', 'Nom Prénom')}${f('pf_num', 'Numéro de carte', '4242 4242 4242 4242', 'inputmode="numeric" maxlength="23" oninput="this.value=this.value.replace(/\\D/g,\'\').slice(0,19).replace(/(.{4})/g,\'$1 \').trim()"')}
+  <div class="grid grid-cols-2 gap-3">${f('pf_exp', 'Expiration', 'MM/AA', 'inputmode="numeric" maxlength="5" oninput="let d=this.value.replace(/\\D/g,\'\').slice(0,4);this.value=d.length>2?d.slice(0,2)+\'/\'+d.slice(2):d"')}${f('pf_cvc', 'CVC', '123', 'inputmode="numeric" maxlength="4" type="password"')}</div>
+  <p id="pf_err" class="hidden text-sm" style="color:var(--bad)" role="alert"></p><div class="flex justify-end gap-2 pt-2"><button type="button" class="${G}" onclick="closeM()">Annuler</button><button id="pf_btn" class="${B}">${ic('lock')} Confirmer (simulation)</button></div></form>`);
+  $('#pf').onsubmit = async e => {
+    e.preventDefault(); const er = $('#pf_err'), btn = $('#pf_btn');
+    const fail = m => { er.textContent = m; er.classList.remove('hidden'); btn.disabled = false; };
+    const name = $('#pf_name').value.trim(), num = $('#pf_num').value.replace(/\s/g, ''), ex = $('#pf_exp').value, cvc = $('#pf_cvc').value;
+    er.classList.add('hidden');
+    if (name.length < 2) return fail('Saisissez le nom du titulaire.');
+    if (!/^\d{13,19}$/.test(num) || !luhn(num)) return fail('Numéro de carte invalide.');
+    const m = /^(\d{2})\/(\d{2})$/.exec(ex), now = new Date();
+    if (!m || +m[1] < 1 || +m[1] > 12 || 2000 + +m[2] < now.getFullYear() || (2000 + +m[2] === now.getFullYear() && +m[1] < now.getMonth() + 1)) return fail('Date d’expiration invalide ou dépassée.');
+    if (!/^\d{3,4}$/.test(cvc)) return fail('CVC invalide (3 ou 4 chiffres).');
+    if (!(num in TEST_CARDS)) return fail('Carte non acceptée : ce mode démonstration n’accepte que les cartes de test. Rien n’a été envoyé.');
+    btn.disabled = true; btn.textContent = 'Traitement…';
+    await new Promise(r => setTimeout(r, 900));
+    if (TEST_CARDS[num] === 'refusée') return fail('Paiement refusé (carte de test refusée). Essayez 4242 4242 4242 4242.');
+    try { await API.setPlan(S.org.id, 'pro'); sessionStorage.setItem('wp_card', JSON.stringify({ brand: 'Visa', last4: num.slice(-4) })); closeM(); await reload('Paiement simulé accepté : plan Pro activé'); }
+    catch (x) { fail(x.message); }
+  };
+}
+const downgrade = () => confirmM('Repasser au plan Gratuit ?', 'Vous perdrez la prévision à 7 jours, les alertes et les rapports mensuels. Aucun remboursement (simulation).', `async()=>{try{await API.setPlan(S.org.id,'free');sessionStorage.removeItem('wp_card');closeM();await reload('Plan Gratuit activé')}catch(e){closeM();toast(e.message,1)}}`);
 
 /* ---------- Démarrage ---------- */
 API.onAuthLost = () => { Object.assign(S, { user: null, org: null, orgs: [] }); render(); toast('Session expirée : reconnectez-vous.', 1); };
